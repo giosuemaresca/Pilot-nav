@@ -94,5 +94,7 @@ Le altre navi compaiono in azzurro, in scala quando l'AIS dà le dimensioni, con
 5. Nell'app: ⚙︎ → **AIS della stazione**: incolla l'indirizzo https nel campo **Indirizzo ponte** e scrivi nel campo **Chiave** lo stesso codice di accesso della dashboard.
 Sull'iPhone Tailscale deve essere acceso, come per la dashboard.
 
+Per fermarlo: doppio clic su **ferma_ponte.bat**. Per aggiornarlo quando cambia: doppio clic su **aggiorna_ponte.bat** (lo ferma, scarica la versione nuova e lo riavvia). Entrambi toccano solo il ponte, non la dashboard.
+
 Il ponte usa la porta 8766 (la 8765 resta alla dashboard), scrive i messaggi in `ponte_ais.log` e non invia nulla all'AIS.
 `tools/prova-feed.ps1` è lo strumento di prova in sola lettura usato per trovare la porta 8058.

@@ -164,7 +164,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.6</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.7</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -258,6 +258,7 @@ function hull(lat, lon, hdg, k = 1){
 
 /* ---------------- GPS (interno o Garmin GLO 2) ---------------- */
 function onFix(p){
+  st.phoneFix = { lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now() };
   if (aisLive()) return;                      // posizione dalla nave via AIS
   const c = p.coords, t = p.timestamp || Date.now();
   const fix = { lat: c.latitude, lon: c.longitude, t, acc: c.accuracy || 99 };
@@ -443,7 +444,7 @@ function aDecode(b){
   return m;
 }
 const ships = new Map(), aisFrag = {};
-function aisLine(raw, now, snap){
+function aisLine(raw, now, snap, ageS){
   const l = raw.trim(), star = l.lastIndexOf("*");
   if (star > 0){ let cs = 0; for (let i = 1; i < star; i++) cs ^= l.charCodeAt(i); if (cs !== parseInt(l.slice(star + 1, star + 3), 16)) return; }
   const f = l.split("*")[0].split(",");
@@ -463,7 +464,7 @@ function aisLine(raw, now, snap){
   let s = ships.get(m.mmsi); if (!s){ s = { mmsi: m.mmsi }; ships.set(m.mmsi, s); }
   if (m.lat !== undefined){
     // nell'istantanea iniziale l'età della posizione non è nota: la si considera vecchia finché non ne arriva una nuova
-    Object.assign(s, { lat: m.lat, lon: m.lon, sog: m.sog, cog: m.cog, hdg: m.hdg, rot: m.rot, status: m.status, t: snap ? now - 120000 : now });
+    Object.assign(s, { lat: m.lat, lon: m.lon, sog: m.sog, cog: m.cog, hdg: m.hdg, rot: m.rot, status: m.status, t: ageS != null ? now - ageS * 1000 : snap ? now - 120000 : now });
   }
   for (const k of ["name", "callsign", "shiptype", "A", "B", "C", "Dd", "draught", "dest", "classB"]) if (m[k] !== undefined && m[k] !== "") s[k] = m[k];
 }
@@ -477,7 +478,7 @@ async function aisPoll(){
     const r = await fetch(u, { cache: "no-store", signal: ctl.signal }); clearTimeout(to);
     if (!r.ok){ aisOk = false; aisErr = r.status === 403 ? "chiave errata" : "errore " + r.status; return; }
     const j = await r.json(), now = Date.now(), snap = aisSeq === 0 || j.seq < aisSeq;
-    for (const l of j.lines || []) aisLine(l, now, snap);
+    (j.lines || []).forEach((l, i) => aisLine(l, now, snap, j.ages ? j.ages[i] : null));
     aisSeq = j.seq || 0; aisOk = true; aisLast = now; aisErr = "";
     aisFeed();
     if ($("aisBox").style.display === "flex") aisList();
@@ -486,7 +487,20 @@ async function aisPoll(){
 }
 setInterval(aisPoll, 1000);
 const aisSel = () => cfg.aisSel ? ships.get(cfg.aisSel) : null;
-function aisLive(){ const s = aisSel(); return !!(s && s.lat !== undefined && Date.now() - s.t < 30000 && !st.demo); }
+// tempo oltre il quale una posizione AIS è "vecchia": le navi ferme trasmettono ogni 3 minuti, quelle in moto ogni 2-10 s
+const aisLimit = s => (s.sog == null || s.sog < 2) ? 240000 : 45000;
+function aisStale(s){ return !s || Date.now() - s.t > aisLimit(s); }
+function aisAboard(s){                        // l'iPhone è sulla nave (entro ~2 lunghezze dall'antenna AIS)?
+  const p = st.phoneFix; if (!p || Date.now() - p.t > 10000 || !s || s.lat === undefined) return false;
+  const dm = aisDims(s), lim = Math.max(300, dm ? dm.loa * 2 : 300);
+  return distBrg([p.lat, p.lon], [s.lat, s.lon]).d < lim;
+}
+// la nave scelta segue l'AIS; si passa al GPS dell'iPhone solo se l'AIS tace troppo e tu sei a bordo
+function aisLive(){
+  const s = aisSel();
+  if (!s || s.lat === undefined || st.demo) return false;
+  return !(aisStale(s) && aisAboard(s));
+}
 function aisDims(s){ return s && s.A + s.B > 0 && s.C + s.Dd > 0 ? { loa: s.A + s.B, beam: s.C + s.Dd, bow: s.A, off: s.C - (s.C + s.Dd) / 2 } : null; }
 // dimensioni e punto di riferimento della sagoma: dall'AIS (antenna GPS di bordo) o dai dati inseriti a mano (tua posizione)
 function D(){ const d = aisLive() ? aisDims(aisSel()) : null; return d || { loa: cfg.loa, beam: cfg.beam, bow: cfg.bow, off: cfg.off }; }
@@ -577,7 +591,7 @@ function render(force){
   const hdg = hdgF, cog = st.cog != null ? st.cog : hdg;
   // posizione stimata tra un fix e l'altro, sulla curva data da SOG, COG e ROT
   let lat = f.lat, lon = f.lon;
-  const dtFix = Math.min((now - st.lastFixT) / 1000, aisLive() ? 15 : 3);
+  const dtFix = Math.min((now - st.lastFixT) / 1000, aisLive() ? 60 : 3);
   if (sog > 0.3 && dtFix > 0){
     const n = Math.ceil(dtFix / 0.25), h = dtFix / n; let c = cog;
     for (let i = 0; i < n; i++){ c += rot / 60 * h; const m = sog / KN * h; [lat, lon] = offset(lat, lon, m * Math.sin(c * D2R), m * Math.cos(c * D2R)); }
@@ -667,8 +681,12 @@ function panel(){
   const age = (Date.now() - st.lastFixT) / 1000;
   const sa = aisSel();
   if (st.demo) setGps("warn", "DEMO");
-  else if (sa && aisLive()){ const ag = Math.round((Date.now() - sa.t) / 1000); setGps(ag <= 12 ? "ok" : "warn", `${sa.name || sa.mmsi} · AIS ${ag} s`); }
-  else if (sa) setGps("bad", "AIS perso → GPS");
+  else if (sa && aisLive()){
+    const ag = Math.round((Date.now() - sa.t) / 1000), txt = ag < 120 ? ag + " s" : Math.round(ag / 60) + "′ fa";
+    setGps(!aisStale(sa) ? (ag <= 15 || (sa.sog || 0) < 2 ? "ok" : "warn") : "bad", `${sa.name || sa.mmsi} · AIS ${txt}`);
+  }
+  else if (sa && sa.lat !== undefined) setGps("warn", "AIS fermo → GPS di bordo");
+  else if (sa) setGps("bad", "nave non sentita dall'AIS");
   else if (age > 10) setGps("bad", `GPS fermo ${Math.round(age)} s`);
   else if (st.acc > 50) setGps("bad", `±${Math.round(st.acc)} m · no GPS`);   // posizione da Wi-Fi/cella
   else setGps(st.acc < 15 ? "ok" : "warn", `±${Math.round(st.acc)} m · ${st.fixTimes.length}/min`);

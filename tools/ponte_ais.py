@@ -102,16 +102,17 @@ def feed_loop(host, port):
 
 
 def snapshot():
-    now, out = time.time(), []
+    """Ultima posizione e dati statici di ogni nave, con l'eta' in secondi di ogni frase."""
+    now, out, ages = time.time(), [], []
     for k in list(state["stat"]):
         t, g = state["stat"][k]
         if now - t > 3600: del state["stat"][k]; continue
-        out += g
+        out += g; ages += [round(now - t)] * len(g)
     for k in list(state["pos"]):
         t, g = state["pos"][k]
-        if now - t > 600: del state["pos"][k]; continue
-        out += g
-    return out
+        if now - t > 900: del state["pos"][k]; continue
+        out += g; ages += [round(now - t)] * len(g)
+    return out, ages
 
 
 class H(BaseHTTPRequestHandler):
@@ -143,10 +144,11 @@ class H(BaseHTTPRequestHandler):
             with lock:
                 first = state["buf"][0][0] if state["buf"] else 0
                 if since <= 0 or since < first - 1 or since > state["seq"]:
-                    lines = snapshot()
+                    lines, ages = snapshot()
+                    body = json.dumps({"seq": state["seq"], "ships": len(state["pos"]), "lines": lines, "ages": ages})
                 else:
                     lines = [l for s, l in state["buf"] if s > since]
-                body = json.dumps({"seq": state["seq"], "ships": len(state["pos"]), "lines": lines})
+                    body = json.dumps({"seq": state["seq"], "ships": len(state["pos"]), "lines": lines})
             return self.send(200, "application/json", body)
         if u.path == "/":
             age = "mai" if not state["last"] else f"{time.time() - state['last']:.0f} s fa"

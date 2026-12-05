@@ -304,7 +304,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.15</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.16</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -402,7 +402,7 @@ function hull(lat, lon, hdg, k = 1){
 /* ---------------- GPS (interno o Garmin GLO 2) ---------------- */
 function onFix(p){
   st.phoneFix = { lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now() };
-  if (aisLive()) return;                      // posizione dalla nave via AIS
+  if (aisOnly()) return;                      // nave AIS scelta: la posizione viene solo dall'AIS
   const c = p.coords, t = p.timestamp || Date.now();
   const fix = { lat: c.latitude, lon: c.longitude, t, acc: c.accuracy || 99 };
   st.acc = c.accuracy;
@@ -655,11 +655,10 @@ function aisAboard(s){                        // l'iPhone è sulla nave (entro ~
 }
 // la nave scelta segue l'AIS; si passa al GPS dell'iPhone solo se l'AIS tace troppo e tu sei a bordo
 // nave AIS scelta e tu non risulti a bordo: prora e rotazione solo dall'AIS, mai dai sensori dell'iPhone
-function aisOnly(){ if (!cfg.aisSel || st.demo) return false; const a = aisSel(); return !(a && aisAboard(a)); }
+function aisOnly(){ return !!cfg.aisSel && !st.demo; }     // nave AIS scelta: mai i sensori dell'iPhone
 function aisLive(){
   const s = aisSel();
-  if (!s || s.lat === undefined || st.demo) return false;
-  return !(aisStale(s) && aisAboard(s));
+  return !!(s && s.lat !== undefined && !st.demo);          // la nave AIS resta sempre la fonte, anche se il dato invecchia
 }
 function aisDims(s){ return s && s.A + s.B > 0 && s.C + s.Dd > 0 ? { loa: s.A + s.B, beam: s.C + s.Dd, bow: s.A, off: s.C - (s.C + s.Dd) / 2 } : null; }
 // dimensioni e punto di riferimento della sagoma: dall'AIS (antenna GPS di bordo) o dai dati inseriti a mano (tua posizione)
@@ -918,8 +917,8 @@ function panel(){
     const ag = Math.round((Date.now() - sa.t) / 1000), txt = ag < 120 ? ag + " s" : Math.round(ag / 60) + "′ fa";
     setGps(!aisStale(sa) ? (ag <= 15 || (sa.sog || 0) < 2 ? "ok" : "warn") : "bad", `${sa.name || sa.mmsi} · AIS ${txt}`);
   }
-  else if (sa && sa.lat !== undefined) setGps("warn", "AIS fermo → GPS di bordo");
-  else if (sa) setGps("bad", "nave non sentita dall'AIS");
+  else if (sa) setGps("bad", "nave non ancora sentita dall'AIS");
+  else if (cfg.aisSel && !st.demo) setGps("bad", "nave non ancora sentita dall'AIS");
   else if (age > 10) setGps("bad", `GPS fermo ${Math.round(age)} s`);
   else if (st.acc > 50) setGps("bad", `±${Math.round(st.acc)} m · no GPS`);   // posizione da Wi-Fi/cella
   else setGps(st.acc < 15 ? "ok" : "warn", `±${Math.round(st.acc)} m · ${st.fixTimes.length}/min`);

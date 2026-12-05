@@ -77,8 +77,8 @@ Tocca **AIS**, cerca o scegli dall'elenco la nave che piloti (le più vicine in 
 - **posizione** dell'antenna GPS di bordo, **prora vera** (girobussola), **SOG, COG, ROT** dall'AIS; tra un messaggio e l'altro la nave avanza stimata e la prora gira con il giroscopio dell'iPhone;
 - **dimensioni e posizione dell'antenna** (A, B, C, D) dall'AIS: non serve inserire niente;
 - in alto vedi nome della nave ed età del dato (es. "MOBY · AIS 3 s");
-- se l'AIS di quella nave tace per più di 30 s l'app torna da sola al GPS dell'iPhone ("AIS perso → GPS") e ai dati inseriti a mano;
-- **Nave manuale (senza AIS)**, in cima all'elenco, per le navi senza AIS.
+- con una nave AIS scelta **tutto viene dall'AIS**: i sensori dell'iPhone (GPS, giroscopio, bussola) non si usano mai; se l'AIS tace resta l'ultima posizione e in alto vedi da quanto (es. "AIS 2′ fa"), in rosso quando il dato è vecchio;
+- **Nave manuale (senza AIS)**, in cima all'elenco, per le navi senza AIS: solo qui si usano GPS e giroscopio dell'iPhone.
 Le altre navi compaiono in azzurro, in scala quando l'AIS dà le dimensioni, con il vettore di 2 minuti e il nome da vicino.
 
 ### Installare il ponte (una volta sola, sul PC della Dashboard piloti)

@@ -21,7 +21,8 @@ from urllib.parse import urlparse, parse_qs
 LINE_RE = re.compile(r'^!..VD[MO],(\d),(\d),(\d*),([^,]*),([^,]*),')
 lock = threading.Lock()
 state = {"seq": 0, "buf": [], "pos": {}, "stat": {}, "pending": {}, "total": 0, "last": 0.0,
-         "connected": False, "started": time.time()}
+         "connected": False, "started": time.time(), "static_seen": 0}
+STAT_MAX = 24 * 3600          # nomi e dimensioni restano validi 24 ore (le navi li trasmettono ogni 6 minuti)
 
 
 def head(p):
@@ -43,9 +44,9 @@ def save_cache(h, group):
     if t in (1, 2, 3, 18, 27, 19):
         state["pos"][m] = (now, group)
     if t in (5, 19, 21):
-        state["stat"][f"{m}-{t}-0"] = (now, group)
+        state["stat"][f"{m}-{t}-0"] = (now, group); state["static_seen"] += 1
     if t == 24:
-        state["stat"][f"{m}-24-{h['part']}"] = (now, group)
+        state["stat"][f"{m}-24-{h['part']}"] = (now, group); state["static_seen"] += 1
 
 
 def add_lines(group):
@@ -58,6 +59,8 @@ def add_lines(group):
 
 def process(line):
     line = line.strip()
+    if line.startswith("\\"):                 # blocco orario/sorgente davanti alla frase: \...\!AIVDM...
+        line = line[line.find("\\", 1) + 1:]
     m = LINE_RE.match(line)
     if not m:
         return
@@ -77,6 +80,34 @@ def process(line):
             g = pend.pop(key)
             if len(g["l"]) == tot:
                 save_cache(head(g["p"]), g["l"]); add_lines(g["l"])
+
+
+def stat_file():
+    return QUI / "ponte_ais_statici.json"
+
+
+def load_static():
+    """Nomi e dimensioni salvati all'ultimo avvio: cosi' dopo un riavvio si vedono subito."""
+    try:
+        d = json.loads(stat_file().read_text(encoding="utf-8"))
+        now = time.time()
+        state["stat"] = {k: (t, g) for k, (t, g) in d.items() if now - t < STAT_MAX}
+        print(time.strftime("%d/%m %H:%M"), "dati statici caricati:", len(state["stat"]), flush=True)
+    except Exception:
+        pass
+
+
+def save_static_loop():
+    while True:
+        time.sleep(60)
+        try:
+            with lock:
+                d = {k: [t, g] for k, (t, g) in state["stat"].items()}
+            tmp = stat_file().with_suffix(".tmp")
+            tmp.write_text(json.dumps(d), encoding="utf-8")
+            os.replace(tmp, stat_file())
+        except Exception as e:
+            print("salvataggio dati statici non riuscito:", e, flush=True)
 
 
 def feed_loop(host, port):
@@ -106,7 +137,7 @@ def snapshot():
     now, out, ages = time.time(), [], []
     for k in list(state["stat"]):
         t, g = state["stat"][k]
-        if now - t > 3600: del state["stat"][k]; continue
+        if now - t > STAT_MAX: del state["stat"][k]; continue
         out += g; ages += [round(now - t)] * len(g)
     for k in list(state["pos"]):
         t, g = state["pos"][k]
@@ -153,10 +184,13 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/":
             age = "mai" if not state["last"] else f"{time.time() - state['last']:.0f} s fa"
             conn = "collegato" if state["connected"] else "NON collegato"
+            named = len({k.split("-")[0] for k in state["stat"] if k.endswith(("-5-0", "-19-0", "-24-0"))})
             html = (f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                     f"<title>Ponte AIS</title><body style='font:16px sans-serif;padding:16px'><h2>Ponte AIS Pilot Nav</h2>"
                     f"<p>Flusso AIS: <b>{conn}</b></p><p>Ultimo dato: <b>{age}</b></p>"
-                    f"<p>Frasi ricevute: <b>{state['total']}</b> &middot; navi con posizione: <b>{len(state['pos'])}</b></p></body>")
+                    f"<p>Frasi ricevute: <b>{state['total']}</b> &middot; navi con posizione: <b>{len(state['pos'])}</b></p>"
+                    f"<p>Navi con nome e dimensioni: <b>{named}</b> (messaggi statici dall'avvio: {state['static_seen']})</p>"
+                    f"<p style='color:#666'>Le navi trasmettono nome e dimensioni ogni 6 minuti: dopo un primo avvio servono alcuni minuti.</p></body>")
             return self.send(200, "text/html; charset=utf-8", html)
         self.send(404, "text/plain", "non trovato")
 
@@ -186,6 +220,8 @@ def main():
     a = ap.parse_args()
     H.token = a.token or codice_dashboard()
     print(time.strftime("%d/%m %H:%M"), "chiave:", "codice della dashboard" if H.token else "nessuna", flush=True)
+    load_static()
+    threading.Thread(target=save_static_loop, daemon=True).start()
     threading.Thread(target=feed_loop, args=(a.feed_host, a.feed_port), daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
     print(f"Ponte AIS attivo: http://127.0.0.1:{a.port}/", flush=True)

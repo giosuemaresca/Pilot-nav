@@ -164,7 +164,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.7</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.8</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -197,7 +197,7 @@ L.control.scale({ metric: true, imperial: false, position: "bottomright" }).addT
    Ogni linea è disegnata due volte: sotto un bordo nero più largo, sopra il colore.
    Così resta leggibile sul blu della carta, sulla terra e sul satellite. */
 const PAL = {
-  day:   { own: "#ffd400", pred: "#ffffff", trail: "#ff9100", dist: "#ff1744", vrm: "#00e5ff", pt: "#ffffff" },
+  day:   { own: "#ffea00", pred: "#ffffff", trail: "#ff9100", dist: "#ff1744", vrm: "#00e5ff", pt: "#ffffff" },
   night: { own: "#ff5a3c", pred: "#e08080", trail: "#b04a20", dist: "#ff2a2a", vrm: "#d06060", pt: "#e0a0a0" } };
 const pal = () => PAL[cfg.night ? "night" : "day"];
 const duals = [];
@@ -216,7 +216,7 @@ const swept = L.polygon([], { stroke: false, fillOpacity: .22, fillRule: "nonzer
 const predL = dual("line", 1, "pred", { dashArray: "5 6", opacity: .9 });
 const endL = dual("polygon", 1.5, "pred", { fill: false });
 const headL = dual("line", 1.2, "own");
-const shipL = dual("polygon", 2, "own", { fill: true, fillOpacity: .25 });
+const shipL = dual("polygon", 2.5, "own", { fill: true, fillOpacity: .5 });
 // simbolo standard ECDIS della nave propria (due cerchi concentrici), quando la sagoma in scala è troppo piccola
 const osA = L.circleMarker([0, 0], { radius: 10, color: "#000", weight: 4, opacity: .4, fill: false, interactive: false });
 const osB = L.circleMarker([0, 0], { radius: 10, weight: 1.8, fill: false, interactive: false });
@@ -445,7 +445,9 @@ function aDecode(b){
 }
 const ships = new Map(), aisFrag = {};
 function aisLine(raw, now, snap, ageS){
-  const l = raw.trim(), star = l.lastIndexOf("*");
+  let l = raw.trim();
+  if (l[0] === "\\") l = l.slice(l.indexOf("\\", 1) + 1);       // blocco orario davanti: \...\!AIVDM...
+  const star = l.lastIndexOf("*");
   if (star > 0){ let cs = 0; for (let i = 1; i < star; i++) cs ^= l.charCodeAt(i); if (cs !== parseInt(l.slice(star + 1, star + 3), 16)) return; }
   const f = l.split("*")[0].split(",");
   if (!/^!..VD[MO]$/.test(f[0])) return;
@@ -556,16 +558,16 @@ function drawOthers(){
     if (s.lat === undefined || s.mmsi === cfg.aisSel || now - s.t > 600000) continue;
     if (ref && distBrg(ref, [s.lat, s.lon]).d > 12000) continue;
     const h = s.hdg != null ? s.hdg : s.cog != null ? s.cog : 0, dm = aisDims(s), stale = now - s.t > 180000;
-    const col = stale ? "#90a4ae" : "#40c4ff";
+    const col = stale ? "#9e9e9e" : cfg.night ? "#2e9e4f" : "#00e676";   // verde: stacca da mare, terra e satellite
     if (dm && z >= 13){
-      L.polygon(hullOf(s.lat, s.lon, h, dm), { color: "#000", weight: 3, opacity: .3, fill: false, interactive: false }).addTo(others);
-      L.polygon(hullOf(s.lat, s.lon, h, dm), { color: col, weight: 1.3, fillColor: col, fillOpacity: .15, interactive: false }).addTo(others);
+      L.polygon(hullOf(s.lat, s.lon, h, dm), { color: "#000", weight: 3.5, opacity: .55, fill: false, interactive: false }).addTo(others);
+      L.polygon(hullOf(s.lat, s.lon, h, dm), { color: col, weight: 1.6, fillColor: col, fillOpacity: .35, interactive: false }).addTo(others);
     } else {
       const k = Math.pow(2, 15 - z) * 40;
       L.polygon([shipPt(s.lat, s.lon, h, 0, k), shipPt(s.lat, s.lon, h, k * .45, -k * .6), shipPt(s.lat, s.lon, h, -k * .45, -k * .6)],
-        { color: col, weight: 1.3, fillColor: col, fillOpacity: .3, interactive: false }).addTo(others);
+        { color: "#000", weight: 1.2, fillColor: col, fillOpacity: .9, interactive: false }).addTo(others);
     }
-    if (s.sog > 0.5 && s.cog != null){ const m = s.sog / KN * 120; L.polyline([[s.lat, s.lon], offset(s.lat, s.lon, m * Math.sin(s.cog * D2R), m * Math.cos(s.cog * D2R))], { color: col, weight: 1, opacity: .8, interactive: false }).addTo(others); }
+    if (s.sog > 0.5 && s.cog != null){ const m = s.sog / KN * 120; L.polyline([[s.lat, s.lon], offset(s.lat, s.lon, m * Math.sin(s.cog * D2R), m * Math.cos(s.cog * D2R))], { color: col, weight: 1.5, opacity: .9, interactive: false }).addTo(others); }
     if (z >= 15 && s.name) L.marker([s.lat, s.lon], { interactive: false, icon: L.divIcon({ className: "lbl g", html: `<span style="transform:translate(8px,-50%);opacity:.85">${esc(s.name)}</span>`, iconSize: null }) }).addTo(others);
   }
 }

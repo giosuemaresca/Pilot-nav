@@ -34,9 +34,10 @@ body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(saf
 #gps{font-size:11px;padding:2px 6px;border-radius:6px;background:var(--line)}
 #gps.ok{background:var(--ok);color:#000}#gps.warn{background:var(--warn);color:#000}#gps.bad{background:var(--bad);color:#000}
 #wrap{position:relative;flex:1}
-#map{position:absolute;inset:0;background:#aad3df}
+#map{position:absolute;inset:0 58px 0 0;background:#aad3df}
 body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg) saturate(2.5)}
-.ctl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:500}
+.ctl{position:absolute;right:0;top:0;bottom:0;width:58px;display:flex;flex-direction:column;gap:6px;padding:6px;z-index:600;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto}
+.ctl button{width:46px;min-width:0!important;padding:0!important;flex:none}
 .ctl button,.bar button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;min-width:48px;height:44px;font-size:14px;font-weight:700;padding:0 10px}
 .ctl button.on,.bar button.on{background:var(--accent);color:#000;border-color:var(--accent)}
 #vrm{position:absolute;left:8px;bottom:8px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:14px;font-variant-numeric:tabular-nums;display:none}
@@ -53,7 +54,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 #set .note{font-size:12px;color:var(--muted);padding:4px 0}
 .bar{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.bar button{flex:1}
 .leaflet-control-attribution{font-size:9px}
-#dist{position:absolute;left:8px;right:64px;top:8px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 9px;display:none;font-size:14px;max-height:55%;overflow:auto}
+#dist{position:absolute;left:8px;right:66px;top:8px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 9px;display:none;font-size:14px;max-height:55%;overflow:auto}
 #dist .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
 #dist .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #dist .r b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -68,27 +69,51 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 .ar{padding:10px 4px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .ar b{font-size:16px}.ar span{font-size:12px;color:var(--muted)}
 .ar.on{background:var(--line);border-left:3px solid var(--accent);padding-left:8px}
-#drawer{position:absolute;top:0;bottom:0;right:0;width:min(48vw,236px);z-index:550;background:rgba(14,20,28,.94);border-left:1px solid var(--line);
-  transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
+#drawer{position:absolute;top:0;bottom:0;right:58px;width:min(44vw,250px);z-index:550;background:rgba(14,20,28,.94);border-left:1px solid var(--line);
+  transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;overflow-y:auto;padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
 #drawer.open{transform:none}
-body.drw .ctl{right:calc(min(48vw,236px) + 8px)}
+body.drw #dist,body.drw #trace{right:calc(min(48vw,250px) + 66px)}
+body.drw #data{display:none}
 body.night #drawer{background:rgba(0,0,0,.94)}
 #drawer .dg{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-radius:8px;overflow:hidden}
 #drawer .dg div{background:var(--panel);padding:5px 7px}
 #drawer .dg i{display:block;font-style:normal;font-size:10px;color:var(--muted)}
 #drawer .dg b{font-size:20px;font-variant-numeric:tabular-nums}
-#dwSvg{flex:1;min-height:0;width:100%}
+#drawer>*{flex-shrink:0}
+#dwSvg{height:min(300px,58vh);width:100%}
+#drawer .dg b{font-size:22px}
+body.drw #map{right:calc(min(44vw,250px) + 58px)}
+@media (orientation:portrait){
+  /* iPhone in verticale: striscia in basso, la carta si accorcia sopra */
+  #drawer{top:auto;left:0;right:58px;width:auto;height:min(250px,34vh);transform:translateY(100%);flex-direction:row;overflow:hidden;
+    border-left:0;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:8px}
+  #drawer.open{transform:none}
+  #drawer .dcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  #drawer .dg{flex:1}
+  #drawer .dg div{display:flex;flex-direction:column;justify-content:center}
+  #drawer .dg b{font-size:26px}
+  #dwSvg{order:-1;height:100%;width:118px}
+  #drawer .dg b{font-size:24px;white-space:nowrap}
+  body.drw #map{right:58px;bottom:min(250px,34vh)}
+  body.drw #dist,body.drw #trace{right:66px}
+  body.drw #trace{bottom:calc(min(250px,34vh) + 28px)}
+}
 #dwSvg .hullp{fill:rgba(255,255,255,.06);stroke:var(--muted);stroke-width:2}
 #dwSvg .axis{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 5}
 #dwSvg .lbl2{fill:var(--muted);font:600 11px -apple-system,sans-serif;text-anchor:middle}
 #dwSvg .arw{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 #dwSvg .val{fill:var(--text);font:800 20px -apple-system,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#000;stroke-width:3px}
+#drawer .src{display:flex;flex-direction:column;gap:1px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+#drawer .src b{font-size:13px;color:var(--text)}
 #drawer .dn{font-size:10px;color:var(--muted);text-align:center}
-#trace{position:absolute;left:8px;right:64px;bottom:28px;z-index:600;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:none;font-size:14px}
+#trace{position:absolute;left:8px;right:66px;bottom:28px;z-index:600;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:none;font-size:14px}
 #trace .row{display:flex;gap:6px;margin-top:6px}
 #trace .row button{flex:1;background:var(--line);color:var(--text);border:0;border-radius:8px;height:40px;font-size:14px;font-weight:700}
 #trace .row button.on{background:var(--accent);color:#000}
 .lbl span{display:inline-block;transform:translate(-50%,-50%);background:rgba(15,20,28,.72);color:#fff;font:600 12px -apple-system,sans-serif;padding:1px 5px;border-radius:5px;white-space:nowrap}
+.lbl.o span{background:#ff8f00;color:#fff;font-weight:800;border:1px solid rgba(0,0,0,.35)}
+.lbl.v span{background:rgba(255,255,255,.85);color:#0b3d91;font-size:11px;padding:0 4px}
+body.night .lbl.v span{background:rgba(0,0,0,.8);color:#d06060}
 .lbl.g span{font-size:12px;padding:1px 5px}
 #dist .row{display:flex;gap:6px;margin-top:6px}
 #dist .row button{flex:1;background:var(--line);color:var(--text);border:0;border-radius:8px;height:38px;font-size:13px;font-weight:700}
@@ -122,9 +147,12 @@ body.night #drawer{background:rgba(0,0,0,.94)}
   </div>
   <div id="vrm"></div>
   <div id="drawer">
-    <div class="dg">
-      <div><i>HDG</i><b id="dwH">—</b></div><div><i>ROT °/min</i><b id="dwR">—</b></div>
-      <div><i>COG</i><b id="dwC">—</b></div><div><i>SOG kn</i><b id="dwS">—</b></div>
+    <div class="dcol">
+      <div class="src"><b id="dwSrc">—</b><span id="dwPos"></span></div>
+      <div class="dg">
+        <div><i id="dwHk">HDG</i><b id="dwH">—</b></div><div><i>ROT °/min</i><b id="dwR">—</b></div>
+        <div><i>COG</i><b id="dwC">—</b></div><div><i>SOG kn</i><b id="dwS">—</b></div>
+      </div>
     </div>
     <svg id="dwSvg" viewBox="0 0 200 300" aria-label="Velocità a prua, al centro e a poppa">
       <path class="hullp" d="M100 18 C124 40 136 70 136 104 L136 262 Q136 282 116 282 L84 282 Q64 282 64 262 L64 104 C64 70 76 40 100 18 Z"/>
@@ -134,7 +162,6 @@ body.night #drawer{background:rgba(0,0,0,.94)}
       <path id="awM" class="arw"/><text id="atM" class="val" x="166" y="172"></text>
       <path id="awS" class="arw"/><text id="atS" class="val" x="100" y="266"></text>
     </svg>
-    <div class="dn">frecce: verde = dritta / avanti · rossa = sinistra / indietro</div>
   </div>
   <div id="trace"><div id="traceTxt"></div><div class="row"><button id="tUndo">Annulla ultimo</button><button id="tSave" class="on">Salva</button><button id="tExit">Esci</button></div></div>
   <div id="dist"><div id="distRows"></div><div class="st" id="distSt"></div>
@@ -206,7 +233,7 @@ body.night #drawer{background:rgba(0,0,0,.94)}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.10</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.12</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -239,8 +266,8 @@ L.control.scale({ metric: true, imperial: false, position: "bottomright" }).addT
    Ogni linea è disegnata due volte: sotto un bordo nero più largo, sopra il colore.
    Così resta leggibile sul blu della carta, sulla terra e sul satellite. */
 const PAL = {
-  day:   { stb: "#00e676", prt: "#ff5252", own: "#ffea00", pred: "#ffffff", trail: "#ff9100", dist: "#ff1744", vrm: "#00e5ff", pt: "#ffffff" },
-  night: { stb: "#2e9e4f", prt: "#c03030", own: "#ff5a3c", pred: "#e08080", trail: "#b04a20", dist: "#ff2a2a", vrm: "#d06060", pt: "#e0a0a0" } };
+  day:   { stb: "#00e676", prt: "#ff5252", own: "#1c1f24", ownFill: "#a7adb4", pred: "#e6007e", trail: "#37474f", dist: "#ff8f00", vrm: "#00b8d4", pt: "#ffffff" },
+  night: { stb: "#2e9e4f", prt: "#c03030", own: "#000000", ownFill: "#6b3a3a", pred: "#b0306a", trail: "#4a2a2a", dist: "#c06a00", vrm: "#d06060", pt: "#e0a0a0" } };
 const pal = () => PAL[cfg.night ? "night" : "day"];
 const duals = [];
 function dual(kind, w, colorKey, extra = {}){
@@ -249,17 +276,18 @@ function dual(kind, w, colorKey, extra = {}){
     h: make({ color: "#000", weight: w + 2, opacity: .4, fill: false, interactive: false, lineJoin: "round", dashArray: null }),
     m: make(Object.assign({ weight: w, opacity: 1, interactive: false, lineJoin: "round" }, extra)) };
   d.set = ll => { d.h.setLatLngs(ll); d.m.setLatLngs(ll); return d; };
-  d.paint = () => { const c = pal()[colorKey]; d.m.setStyle(Object.assign({ color: c }, kind === "polygon" && extra.fill !== false ? { fillColor: c } : {})); };
+  d.paint = () => { const c = pal()[colorKey]; d.m.setStyle(Object.assign({ color: c }, kind === "polygon" && extra.fill !== false ? { fillColor: extra.fillKey ? pal()[extra.fillKey] : c } : {})); };
   duals.push(d); return d;
 }
-const trailL = dual("line", 1.5, "trail", { opacity: .9 });
+const trailL = dual("line", 1.5, "trail", { opacity: .85, dashArray: "3 5" });
 // "binario": l'insieme di tutte le sagome lungo la traiettoria, riempito come un'unica forma (niente sovrapposizioni più scure)
-const swept = L.polygon([], { stroke: false, fillOpacity: .22, fillRule: "nonzero", interactive: false }).addTo(map);
-const predL = dual("line", 1, "pred", { dashArray: "5 6", opacity: .9 });
-const endL = dual("polygon", 1.5, "pred", { fill: false });
-const headL = dual("line", 1.2, "own");
-const latG = dual("line", 2.4, "stb"), latR = dual("line", 2.4, "prt");   // frecce trasversali: verde verso dritta, rossa verso sinistra
-const shipL = dual("polygon", 2.5, "own", { fill: true, fillOpacity: .5 });
+const swept = L.polygon([], { stroke: false, fillOpacity: .13, fillRule: "nonzero", interactive: false }).addTo(map);
+const predL = dual("line", 1.3, "pred", { opacity: .95 });
+const endL = dual("polygon", 1.8, "pred", { fill: false });
+const headL = dual("line", 1.1, "own");
+const latG = dual("line", 2.4, "stb"), latR = dual("line", 2.4, "prt");
+let lblVB = null, lblVS = null;                 // valori delle velocità accanto alle frecce (creati dopo label())   // frecce trasversali: verde verso dritta, rossa verso sinistra
+const shipL = dual("polygon", 1.6, "own", { fill: true, fillOpacity: .9, fillKey: "ownFill" });
 // simbolo standard ECDIS della nave propria (due cerchi concentrici), quando la sagoma in scala è troppo piccola
 const osA = L.circleMarker([0, 0], { radius: 10, color: "#000", weight: 4, opacity: .4, fill: false, interactive: false });
 const osB = L.circleMarker([0, 0], { radius: 10, weight: 1.8, fill: false, interactive: false });
@@ -656,7 +684,7 @@ function render(force){
   const dd = D(), small = dd.loa / mpp < 24;
   shipL.set(small ? [] : hull(lat, lon, hdg));
   osSym.forEach(m => { m.setLatLng(pos); if (small !== map.hasLayer(m)) small ? m.addTo(map) : map.removeLayer(m); });
-  osB.setStyle({ color: pal().own }); osD.setStyle({ color: pal().own });
+  osB.setStyle({ color: pal().ownFill }); osD.setStyle({ color: pal().ownFill });
   // linea di prora: dalla prua (o dal simbolo) fino a circa 1/3 dello schermo
   const hl = Math.max(400, dd.loa * 1.5, mpp * 180);
   headL.set(small ? [pos, shipPt(lat, lon, hdg, 0, hl)] : [shipPt(lat, lon, hdg, -dd.off, dd.bow), shipPt(lat, lon, hdg, -dd.off, dd.bow + hl)]);
@@ -677,6 +705,13 @@ function render(force){
       return [[a, b], [b, P(p[0] + sg * (len - hs), p[1] + hs * 0.6)], [b, P(p[0] + sg * (len - hs), p[1] - hs * 0.6)]];
     };
     const on = cfg.showConn || cfg.drw;
+    if (!lblVB){ lblVB = label("v"); lblVS = label("v"); }
+    const vtxt = (mk, p, v) => {
+      const kk = cfg.spdUnit === "ms" ? 1 : KN, x = Math.abs(v * kk);
+      if (!on || small || x < (cfg.spdUnit === "ms" ? 0.01 : 0.05)){ if (map.hasLayer(mk)) map.removeLayer(mk); return; }
+      setLabel(mk, shipPt(lat, lon, hdg, p[0] + Math.sign(v) * mpp * 52, p[1]), x.toFixed(cfg.spdUnit === "ms" ? 2 : 1) + (cfg.spdUnit === "ms" ? " m/s" : " kn"));
+    };
+    vtxt(lblVB, fr.PR, vB); vtxt(lblVS, fr.PP, vS);
     latG.set(on ? [...(vB > 0 ? arrow(fr.PR, vB) : []), ...(vS > 0 ? arrow(fr.PP, vS) : [])] : []);
     latR.set(on ? [...(vB < 0 ? arrow(fr.PR, vB) : []), ...(vS < 0 ? arrow(fr.PP, vS) : [])] : []);
   }
@@ -729,16 +764,24 @@ function fmtPos(v, isLat){
 }
 function setGps(cls, txt){ const g = $("gps"); g.className = cls; g.textContent = txt; }
 // pannello laterale di manovra (si apre con ⇔)
-function applyDrw(){ $("drawer").classList.toggle("open", !!cfg.drw); document.body.classList.toggle("drw", !!cfg.drw); $("bDrw").classList.toggle("on", !!cfg.drw); }
+function applyDrw(){
+  $("drawer").classList.toggle("open", !!cfg.drw); document.body.classList.toggle("drw", !!cfg.drw); $("bDrw").classList.toggle("on", !!cfg.drw);
+  setTimeout(() => { if (map.invalidateSize) map.invalidateSize(); render(true); }, 250);     // la carta si adatta al nuovo spazio
+}
+window.addEventListener("resize", () => setTimeout(() => { if (map.invalidateSize) map.invalidateSize(); }, 300));
 $("bDrw").onclick = () => { cfg.drw = !cfg.drw; save(); applyDrw(); };
 function drawerUpdate(){
   if (!cfg.drw) return;
   const ms = cfg.spdUnit === "ms", k = ms ? 1 : KN, dec = ms ? 2 : 1, c = st.conn;
   const hdg = cur ? cur.hdg : null, rot = currentRot();
   $("dwH").textContent = hdg == null ? "—" : hdg.toFixed(1) + "°";
+  $("dwHk").textContent = st.hdgSrcUsed || "HDG";
   $("dwR").textContent = rot == null ? "—" : (Math.abs(rot) < cfg.rotDead ? "0" : (rot > 0 ? "+" : "") + rot.toFixed(1));
   $("dwC").textContent = st.cog == null || (st.sog || 0) < 0.5 ? "—" : st.cog.toFixed(1) + "°";
   $("dwS").textContent = st.sog == null ? "—" : st.sog.toFixed(1);
+  // fonte del dato e posizione (la barra in alto è nascosta quando il pannello è aperto)
+  $("dwSrc").textContent = $("gps").textContent; $("dwSrc").style.color = getComputedStyle($("gps")).backgroundColor;
+  $("dwPos").textContent = st.fix ? `${fmtPos(st.fix.lat, true)}  ${fmtPos(st.fix.lon, false)}` : "";
   const GREEN = "#00e676", RED = "#ff5252";
   // frecce sempre della stessa lunghezza: indicano solo la direzione, la velocità è nel numero
   const horiz = (id, tid, y, v) => {
@@ -802,7 +845,7 @@ function panel(){
 const sel = new Set();
 let picking = false, target = null;
 const distP = {};
-for (const key of Object.keys(PTN)) distP[key] = { line: dual("line", 1.6, "dist"), lbl: label("") };
+for (const key of Object.keys(PTN)) distP[key] = { line: dual("line", 1.4, "dist"), lbl: label("o") };
 const targetMk = L.circleMarker([0, 0], { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1, interactive: false });
 const ptMk = {};
 for (const key of Object.keys(PTN)){

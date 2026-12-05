@@ -101,3 +101,9 @@ Per fermarlo: doppio clic su **ferma_ponte.bat**. Per aggiornarlo quando cambia:
 
 Il ponte usa la porta 8766 (la 8765 resta alla dashboard), scrive i messaggi in `ponte_ais.log` e non invia nulla all'AIS.
 `tools/prova-feed.ps1` è lo strumento di prova in sola lettura usato per trovare la porta 8058.
+
+### Registro per rivedere una manovra
+Il ponte salva tutto quello che riceve nella cartella `registro_ais` (un file al giorno, `AAAA-MM-GG.txt`, tenuto 3 giorni).
+Se una manovra non torna, manda il file di quel giorno: si può riprodurre messaggio per messaggio.
+L'app scarta le posizioni doppie (la stessa frase da più stazioni base), quelle arrivate in ritardo e i salti impossibili:
+il conteggio si vede nella finestra AIS, accanto allo stato del ponte.

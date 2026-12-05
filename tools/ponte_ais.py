@@ -57,8 +57,33 @@ def add_lines(group):
         del state["buf"][:1000]
 
 
+REG_GIORNI = 3                # registro grezzo dei messaggi ricevuti, per rivedere una manovra (replay)
+reg = {"day": None, "f": None}
+
+
+def registra(raw):
+    try:
+        day = time.strftime("%Y-%m-%d")
+        if reg["day"] != day:
+            if reg["f"]:
+                reg["f"].close()
+            d = QUI / "registro_ais"
+            d.mkdir(exist_ok=True)
+            reg["f"] = open(d / f"{day}.txt", "a", encoding="ascii", errors="ignore", buffering=1)
+            reg["day"] = day
+            for old in d.glob("*.txt"):
+                if time.time() - old.stat().st_mtime > REG_GIORNI * 86400:
+                    old.unlink()
+        reg["f"].write(f"{int(time.time() * 1000)} {raw}\n")
+    except Exception:
+        pass
+
+
 def process(line):
-    line = line.strip()
+    line = orig = line.strip()
+    if not line:
+        return
+    registra(orig)
     if line.startswith("\\"):                 # blocco orario/sorgente davanti alla frase: \...\!AIVDM...
         line = line[line.find("\\", 1) + 1:]
     m = LINE_RE.match(line)
@@ -69,13 +94,13 @@ def process(line):
         state["last"] = time.time()
         tot, num, sid, ch, pl = int(m[1]), int(m[2]), m[3], m[4], m[5]
         if tot == 1:
-            save_cache(head(pl), [line]); add_lines([line]); return
+            save_cache(head(pl), [orig]); add_lines([orig]); return
         key = f"{sid}|{ch}"
         pend = state["pending"]
         if num == 1:
-            pend[key] = {"t": time.time(), "l": [line], "p": pl}
+            pend[key] = {"t": time.time(), "l": [orig], "p": pl}
         elif key in pend:
-            pend[key]["l"].append(line)
+            pend[key]["l"].append(orig)
         if num == tot and key in pend:
             g = pend.pop(key)
             if len(g["l"]) == tot:

@@ -80,6 +80,10 @@ body.night #drawer{background:rgba(0,0,0,.94)}
 #drawer .dg i{display:block;font-style:normal;font-size:10px;color:var(--muted)}
 #drawer .dg b{font-size:20px;font-variant-numeric:tabular-nums}
 #drawer>*{flex-shrink:0}
+#drawer .scol{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+#drawer .lv{background:var(--panel);border-radius:8px;padding:5px 9px;display:flex;justify-content:space-between;align-items:baseline}
+#drawer .lv i{font-style:normal;font-size:10px;color:var(--muted)}
+#drawer .lv b{font-size:30px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #dwSvg{height:min(300px,58vh);width:100%}
 #drawer .dg b{font-size:22px}
 body.drw #map{right:calc(min(44vw,250px) + 58px)}
@@ -92,7 +96,10 @@ body.drw #map{right:calc(min(44vw,250px) + 58px)}
   #drawer .dg{flex:1}
   #drawer .dg div{display:flex;flex-direction:column;justify-content:center}
   #drawer .dg b{font-size:26px}
-  #dwSvg{order:-1;height:100%;width:118px}
+  #drawer .scol{order:-1;width:124px;height:100%}
+  #drawer .lv{flex-direction:column;align-items:center;padding:4px 6px}
+  #drawer .lv b{font-size:26px}
+  #dwSvg{flex:1;min-height:0;height:auto;width:100%}
   #drawer .dg b{font-size:24px;white-space:nowrap}
   body.drw #map{right:58px;bottom:min(250px,34vh)}
   body.drw #dist,body.drw #trace{right:66px}
@@ -118,6 +125,66 @@ body.night .lbl.v span{background:rgba(0,0,0,.8);color:#d06060}
 #dist .row{display:flex;gap:6px;margin-top:6px}
 #dist .row button{flex:1;background:var(--line);color:var(--text);border:0;border-radius:8px;height:38px;font-size:13px;font-weight:700}
 #dist .row button.on{background:var(--accent);color:#000}
+
+/* ---- comportamento da app: niente rimbalzi, niente selezioni, pannelli puliti ---- */
+html,body{overflow:hidden;position:fixed;inset:0;width:100%}
+#wrap{overflow:hidden}
+button,.ctl,.ar,#drawer,#data,#dist,#trace,#vrm{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{touch-action:manipulation;transition:transform .08s,background-color .15s}
+button:active{transform:scale(.92)}
+.ctl button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+#drawer{will-change:transform}
+#drawer:not(.open){visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
+#drawer.open{visibility:visible;transition:transform .22s ease}
+#set,#aisBox{display:flex!important;pointer-events:none;background:rgba(0,0,0,0);transition:background-color .2s}
+#set.show,#aisBox.show{pointer-events:auto;background:rgba(0,0,0,.55)}
+#set .box,#aisBox .box{transform:translateY(105%);transition:transform .25s ease}
+#set.show .box,#aisBox.show .box{transform:none}
+#set .box{max-height:88vh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:0}
+#set .sh{position:sticky;top:0;z-index:2;background:var(--panel);display:flex;justify-content:space-between;align-items:center;padding:12px 0 10px;border-bottom:1px solid var(--line);font-size:17px}
+#set .sh button{background:var(--accent);color:#000;border:0;border-radius:8px;height:38px;padding:0 16px;font-weight:700}
+#aisRows{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+/* ---- rifinitura grafica ---- */
+:root{--card:#101821;--card2:#0d141c}
+body.night{--card:#0a0303;--card2:#050101}
+.ctl button{background:transparent;border:1px solid var(--line);border-radius:12px;color:var(--text);height:46px}
+.ctl button.on{background:rgba(79,195,247,.15);border-color:var(--accent);color:var(--accent)}
+body.night .ctl button.on{background:rgba(176,58,58,.18)}
+.ctl{background:linear-gradient(180deg,var(--panel),var(--bg))}
+#data{gap:0;background:var(--panel);padding:4px;gap:4px;border-bottom:1px solid var(--line)}
+#data>div{background:var(--card);border-radius:10px}
+#rotbar{border-radius:4px!important;overflow:hidden;background:var(--card)!important;height:6px}
+#pos,#conn{background:transparent!important}
+#conn span{background:var(--card);border-radius:10px}
+#conn{gap:4px}
+.k,#drawer .dg i,#drawer .lv i{letter-spacing:.04em;text-transform:uppercase;font-weight:600}
+#drawer{background:linear-gradient(180deg,var(--panel),var(--bg));gap:8px}
+#drawer .dg{gap:4px;background:transparent;border-radius:0}
+#drawer .dg div,#drawer .lv{background:var(--card);border:1px solid var(--line);border-radius:12px}
+#drawer .src b{font-size:14px;letter-spacing:.01em}
+#dwSvg .hullp{fill:url(#hg);stroke:#8fa0b3;stroke-width:2}
+body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
+#dwSvg .arw{stroke-width:5}
+#dwSvg .val{font-size:19px}
+#set .box,#aisBox .box{background:linear-gradient(180deg,var(--panel),var(--card2));box-shadow:0 -10px 30px rgba(0,0,0,.4)}
+#set label{border-bottom-color:rgba(255,255,255,.06)}
+#set input,#set select,#aisQ{border:1px solid var(--line)}
+#dist,#trace,#vrm{background:rgba(16,24,33,.94);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#start{background:radial-gradient(circle at 50% 40%,rgba(18,27,37,.96),rgba(11,17,24,.98))}
+#start h2{font-size:30px;letter-spacing:.02em}
+/* orizzontale: pannello su due colonne, dati a sinistra e sagoma a destra */
+@media (orientation:landscape){
+  .ctl{gap:4px;padding:4px 6px}
+  .ctl button{height:clamp(32px,calc((100vh - 60px) / 9),46px)}
+  #drawer{width:min(54vw,460px);flex-direction:row;overflow:hidden}
+  #drawer .dcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+  #drawer .scol{width:150px;height:100%}
+  #drawer .lv{flex-direction:column;align-items:center}
+  #dwSvg{flex:1;min-height:0;height:auto}
+  body.drw #map{right:calc(min(54vw,460px) + 58px)}
+  body.drw #dist,body.drw #trace{right:calc(min(54vw,460px) + 66px)}
+}
 </style>
 </head>
 <body>
@@ -135,15 +202,15 @@ body.night .lbl.v span{background:rgba(0,0,0,.8);color:#d06060}
 <div id="wrap">
   <div id="map"></div>
   <div class="ctl">
-    <button id="bFollow" class="on">⌖</button>
-    <button id="bDrw">⇔</button>
+    <button id="bFollow" class="on" aria-label="Segui la nave"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></button>
+    <button id="bDrw" aria-label="Pannello di manovra"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg></button>
     <button id="bAis">AIS</button>
     <button id="bMot">TM</button>
-    <button id="bPts">◎</button>
-    <button id="bTrace" style="display:none">✎</button>
+    <button id="bPts" aria-label="Punti e distanze"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button id="bTrace" style="display:none" aria-label="Traccia banchina"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></button>
     <button id="bLayer">SAT</button>
-    <button id="bNight">☾</button>
-    <button id="bSet">⚙︎</button>
+    <button id="bNight" aria-label="Notte"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+    <button id="bSet" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><path d="M10.14 5.05 L10.44 2.12 L13.56 2.12 L13.86 5.05 L15.60 5.76 L17.88 3.91 L20.09 6.12 L18.24 8.40 L18.95 10.14 L21.88 10.44 L21.88 13.56 L18.95 13.86 L18.24 15.60 L20.09 17.88 L17.88 20.09 L15.60 18.24 L13.86 18.95 L13.56 21.88 L10.44 21.88 L10.14 18.95 L8.40 18.24 L6.12 20.09 L3.91 17.88 L5.76 15.60 L5.05 13.86 L2.12 13.56 L2.12 10.44 L5.05 10.14 L5.76 8.40 L3.91 6.12 L6.12 3.91 L8.40 5.76 Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <div id="vrm"></div>
   <div id="drawer">
@@ -154,14 +221,17 @@ body.night .lbl.v span{background:rgba(0,0,0,.8);color:#d06060}
         <div><i>COG</i><b id="dwC">—</b></div><div><i>SOG kn</i><b id="dwS">—</b></div>
       </div>
     </div>
+    <div class="scol">
+      <div class="lv"><i id="dwLk">AVANTI kn</i><b id="dwL">—</b></div>
     <svg id="dwSvg" viewBox="0 0 200 300" aria-label="Velocità a prua, al centro e a poppa">
+        <defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#3a4655"/><stop offset=".5" stop-color="#566475"/><stop offset="1" stop-color="#3a4655"/></linearGradient></defs>
       <path class="hullp" d="M100 18 C124 40 136 70 136 104 L136 262 Q136 282 116 282 L84 282 Q64 282 64 262 L64 104 C64 70 76 40 100 18 Z"/>
-      <line class="axis" x1="100" y1="26" x2="100" y2="276"/>
-      <text class="lbl2" x="100" y="12">PRUA</text><text class="lbl2" x="100" y="298">POPPA</text>
-      <path id="awB" class="arw"/><text id="atB" class="val" x="100" y="112"></text>
-      <path id="awM" class="arw"/><text id="atM" class="val" x="166" y="172"></text>
-      <path id="awS" class="arw"/><text id="atS" class="val" x="100" y="266"></text>
-    </svg>
+        <line class="axis" x1="100" y1="26" x2="100" y2="276"/>
+        <text class="lbl2" x="100" y="12">PRUA</text><text class="lbl2" x="100" y="298">POPPA</text>
+        <path id="awB" class="arw"/><text id="atB" class="val" x="100" y="112"></text>
+        <path id="awS" class="arw"/><text id="atS" class="val" x="100" y="266"></text>
+      </svg>
+    </div>
   </div>
   <div id="trace"><div id="traceTxt"></div><div class="row"><button id="tUndo">Annulla ultimo</button><button id="tSave" class="on">Salva</button><button id="tExit">Esci</button></div></div>
   <div id="dist"><div id="distRows"></div><div class="st" id="distSt"></div>
@@ -182,6 +252,7 @@ body.night .lbl.v span{background:rgba(0,0,0,.8);color:#d06060}
 </div></div>
 
 <div id="set"><div class="box">
+  <div class="sh"><b>Impostazioni</b><button id="bClose2">Fatto</button></div>
   <h3>Nave</h3>
   <label>Lunghezza fuori tutto (m) <input id="cLoa" type="number" inputmode="decimal"></label>
   <label>Larghezza (m) <input id="cBeam" type="number" inputmode="decimal"></label>
@@ -233,7 +304,7 @@ body.night .lbl.v span{background:rgba(0,0,0,.8);color:#d06060}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.12</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.14</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -242,6 +313,7 @@ body.night .lbl.v span{background:rgba(0,0,0,.8);color:#d06060}
 {
 const D2R = Math.PI / 180, KN = 1.943844;
 const $ = id => document.getElementById(id);
+const openSheet = id => $(id).classList.add("show"), closeSheet = id => $(id).classList.remove("show"), isOpen = id => $(id).classList.contains("show");
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const cfg = { loa: 180, beam: 28, bow: 150, off: 0, hdgSrc: "auto", compOff: null, rotSrc: "gyro", rotInv: false, rotBias: 0, rotAuto: true, rotDead: 2, showConn: true, spdUnit: "kn",
               predM: 3, trail: 10, sat: false, night: false, rotTau: 8, refMode: "all", showPts: false, motion: "TM" };
@@ -554,7 +626,7 @@ async function aisPoll(){
     (j.lines || []).forEach((l, i) => aisLine(l, now, snap, j.ages ? j.ages[i] : null));
     aisSeq = j.seq || 0; aisOk = true; aisLast = now; aisErr = "";
     aisFeed();
-    if ($("aisBox").style.display === "flex") aisList();
+    if (isOpen("aisBox")) aisList();
   } catch(e){ aisOk = false; aisErr = "ponte non raggiungibile"; }
   finally { aisBusy = false; }
 }
@@ -611,11 +683,11 @@ $("aisRows").onclick = e => {
   const r = e.target.closest(".ar"); if (!r) return;
   const m = +r.dataset.m; cfg.aisSel = m || null; aisFedT = 0; save();
   st.trail = []; st.disp = null; st.corr = null; hdgF = null;
-  $("aisBox").style.display = "none"; aisFeed(); applyAisBtn(); render(true);
+  closeSheet("aisBox"); aisFeed(); applyAisBtn(); render(true);
 };
 $("aisQ").oninput = aisList;
-$("bAis").onclick = () => { $("aisBox").style.display = "flex"; aisList(); };
-$("aisClose").onclick = () => { $("aisBox").style.display = "none"; };
+$("bAis").onclick = () => { openSheet("aisBox"); aisList(); };
+$("aisClose").onclick = () => { closeSheet("aisBox"); };
 function applyAisBtn(){ $("bAis").classList.toggle("on", aisLive()); $("bAis").textContent = cfg.aisSel ? (aisLive() ? "AIS" : "AIS?") : "AIS"; }
 setInterval(applyAisBtn, 1000);
 
@@ -794,14 +866,11 @@ function drawerUpdate(){
   };
   horiz("awB", "atB", 84, c ? c.vB : 0);
   horiz("awS", "atS", 238, c ? c.vS : 0);
-  const el = $("awM"), t = $("atM");
-  if (!c || Math.abs(c.u * k) < (ms ? 0.01 : 0.05)){ el.setAttribute("d", ""); t.textContent = c ? "0" : "—"; }
-  else {
-    const L = 52, sg = c.u > 0 ? -1 : 1, y0 = 166 - sg * L / 2, y2 = y0 + sg * L;
-    el.setAttribute("d", `M100 ${y0} L100 ${y2} M88 ${y2 - sg * 12} L100 ${y2} L112 ${y2 - sg * 12}`);
-    el.style.stroke = c.u > 0 ? GREEN : RED;
-    t.textContent = Math.abs(c.u * k).toFixed(dec);
-  }
+  // velocità avanti/indietro: riquadro grande separato dalla sagoma
+  const u = c ? c.u * k : null, small2 = u == null || Math.abs(u) < (ms ? 0.01 : 0.05);
+  $("dwLk").textContent = (small2 || u > 0 ? "AVANTI " : "INDIETRO ") + (ms ? "m/s" : "kn");
+  $("dwL").textContent = u == null ? "—" : small2 ? "0" : (u > 0 ? "↑ " : "↓ ") + Math.abs(u).toFixed(dec);
+  $("dwL").style.color = small2 ? "" : u > 0 ? GREEN : RED;
 }
 setInterval(drawerUpdate, 250);
 
@@ -1081,7 +1150,7 @@ $("bSet").onclick = () => {
   $("cPredM").value = cfg.predM; $("cRefMax").value = cfg.refMax;
   $("cHdgSrc").value = cfg.hdgSrc; $("cRotSrc").value = cfg.rotSrc; $("cRotInv").checked = cfg.rotInv; $("cRotTau").value = cfg.rotTau; $("cRotAuto").checked = cfg.rotAuto; $("cRotDead").value = cfg.rotDead; biasNote(); $("cConn").checked = cfg.showConn; $("cUnit").value = cfg.spdUnit;
   $("cTrail").value = cfg.trail; $("cAisUrl").value = cfg.aisUrl || ""; $("cAisKey").value = cfg.aisKey || ""; sternNote(); offNote(); featNote();
-  $("set").style.display = "flex";
+  openSheet("set");
 };
 $("cLoa").oninput = sternNote; $("cBow").oninput = sternNote;
 $("bAlign").onclick = () => {
@@ -1092,7 +1161,7 @@ $("bAlign").onclick = () => {
 $("bZero").onclick = () => { cfg.rotBias = st.rotRaw; save(); $("bZero").textContent = "ROT azzerata ✓"; setTimeout(() => $("bZero").textContent = "Azzera ROT a mano (nave dritta)", 1500); };
 function biasNote(){ $("biasNote").textContent = `Correzione giroscopio: ${cfg.rotBias >= 0 ? "+" : ""}${cfg.rotBias.toFixed(1)} °/min` +
   (cfg.rotAuto ? (biasSrc ? ` (automatica, da ${biasSrc}).` : " (automatica, in attesa di bussola o GPS stabili).") : " (manuale)."); }
-setInterval(() => { if ($("set").style.display === "flex") biasNote(); }, 1000);
+setInterval(() => { if (isOpen("set")) biasNote(); }, 1000);
 $("bClose").onclick = () => {
   cfg.loa = Math.max(5, +$("cLoa").value || cfg.loa); cfg.beam = Math.max(2, +$("cBeam").value || cfg.beam);
   cfg.bow = Math.min(cfg.loa, Math.max(0, +$("cBow").value || 0)); cfg.off = +$("cOff").value || 0;
@@ -1101,9 +1170,12 @@ $("bClose").onclick = () => {
   cfg.hdgSrc = $("cHdgSrc").value; cfg.rotSrc = $("cRotSrc").value; cfg.rotInv = $("cRotInv").checked; cfg.rotTau = +$("cRotTau").value; cfg.rotAuto = $("cRotAuto").checked; cfg.rotDead = +$("cRotDead").value; cfg.showConn = $("cConn").checked; cfg.spdUnit = $("cUnit").value;
   cfg.trail = +$("cTrail").value;
   const nu = $("cAisUrl").value.trim(); if (nu !== (cfg.aisUrl || "")){ aisSeq = 0; ships.clear(); } cfg.aisUrl = nu; cfg.aisKey = $("cAisKey").value.trim();
-  save(); $("set").style.display = "none"; hdgF = null; render(true);
+  save(); closeSheet("set"); hdgF = null; render(true);
 };
 $("bStart").onclick = startSensors;
+$("bClose2").onclick = () => $("bClose").click();
+$("set").addEventListener("click", e => { if (e.target.id === "set") $("bClose").click(); });
+$("aisBox").addEventListener("click", e => { if (e.target.id === "aisBox") closeSheet("aisBox"); });
 $("bFeat").onclick = () => { if (st.fix) maybeLoadFeats(st.fix.lat, st.fix.lon, true); else $("featNote").textContent = "Serve la posizione GPS."; };
 $("bDelMine").onclick = () => { if (mine.length && confirm(`Eliminare tutti i ${mine.length} punti salvati?`)){ mine = []; saveMine(); } };
 

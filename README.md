@@ -4,7 +4,7 @@
 - La nave in scala reale sulla carta (OpenStreetMap con OpenSeaMap) o sul satellite. La sagoma è disegnata attorno al punto dove ti trovi tu. Quando è troppo piccola per vedersi, al suo posto compare il simbolo ECDIS a due cerchi.
 - SOG, COG, HDG e ROT, con una barra della ROT (verso destra = accostata a dritta).
 - La **previsione a "binario"**: una fascia leggera che mostra tutto lo spazio che la nave occuperà da ora fino ai minuti impostati, seguendo la curva data da velocità, rotta e ROT, con la sagoma disegnata alla fine.
-- La scia, VRM/EBL toccando la carta, la modalità notte, lo schermo sempre acceso e la cache della carta per l'uso offline.
+- La scia, VRM/EBL con il pulsante **VRM** (maniglia da trascinare per distanza e rilevamento), la modalità notte, lo schermo sempre acceso e la cache della carta per l'uso offline.
 - **Movimento fluido**: la carta si ridisegna 30 volte al secondo. iOS fornisce una posizione al secondo (anche con il GLO 2); tra un fix e l'altro la nave avanza stimata con SOG, COG e ROT, e la prora gira subito con il giroscopio. Quando arriva il fix nuovo la differenza viene assorbita in mezzo secondo, senza scatti.
 - Presentazione secondo le convenzioni ECDIS (IHO S-52): con lo zoom lontano la nave diventa il simbolo a due cerchi concentrici con la linea di prora.
 - Le linee sono sottili con un leggero bordo scuro sotto il colore, così si leggono sul blu della carta, sulla terra e sul satellite.
@@ -82,7 +82,7 @@ Tocca **AIS**, cerca o scegli dall'elenco la nave che piloti (le più vicine in 
   - **Sincronizza ora**, a bordo e con il telefono fermo: allinea la bussola dell'iPhone alla prora AIS, azzera il giroscopio con la ROT AIS e calcola dove sei a bordo rispetto all'antenna (copia lunghezza, larghezza e tua posizione nella nave manuale, pronta se l'AIS cade);
   - **Sync costante** (ON/OFF, di base OFF): tra un dato AIS e l'altro usa anche GPS e giroscopio dell'iPhone; l'AIS resta il riferimento; in alto compare "AIS+SYNC".
 - **Nave manuale (senza AIS)**, in cima all'elenco, per le navi senza AIS: solo qui si usano GPS e giroscopio dell'iPhone.
-Le altre navi compaiono in azzurro, in scala quando l'AIS dà le dimensioni, con il vettore di 2 minuti e il nome da vicino.
+Le altre navi compaiono in verde (toccale per la scheda e **"Pilota questa nave"**), in scala quando l'AIS dà le dimensioni, con il vettore di 2 minuti e il nome da vicino.
 
 ### Installare il ponte (una volta sola, sul PC della Dashboard piloti)
 1. Apri **PowerShell**, vai nella cartella della dashboard (quella con `dashboard_meteo.py` e `accesso.txt`) e scarica i due file:

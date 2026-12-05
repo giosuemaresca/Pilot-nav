@@ -78,6 +78,9 @@ Tocca **AIS**, cerca o scegli dall'elenco la nave che piloti (le più vicine in 
 - **dimensioni e posizione dell'antenna** (A, B, C, D) dall'AIS: non serve inserire niente;
 - in alto vedi nome della nave ed età del dato (es. "MOBY · AIS 3 s");
 - con una nave AIS scelta **tutto viene dall'AIS**: i sensori dell'iPhone (GPS, giroscopio, bussola) non si usano mai; se l'AIS tace resta l'ultima posizione e in alto vedi da quanto (es. "AIS 2′ fa"), in rosso quando il dato è vecchio;
+- **SYNC** (compare con una nave AIS scelta):
+  - **Sincronizza ora**, a bordo e con il telefono fermo: allinea la bussola dell'iPhone alla prora AIS, azzera il giroscopio con la ROT AIS e calcola dove sei a bordo rispetto all'antenna (copia lunghezza, larghezza e tua posizione nella nave manuale, pronta se l'AIS cade);
+  - **Sync costante** (ON/OFF, di base OFF): tra un dato AIS e l'altro usa anche GPS e giroscopio dell'iPhone; l'AIS resta il riferimento; in alto compare "AIS+SYNC".
 - **Nave manuale (senza AIS)**, in cima all'elenco, per le navi senza AIS: solo qui si usano GPS e giroscopio dell'iPhone.
 Le altre navi compaiono in azzurro, in scala quando l'AIS dà le dimensioni, con il vettore di 2 minuti e il nome da vicino.
 

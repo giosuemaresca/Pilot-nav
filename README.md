@@ -56,6 +56,8 @@ I punti compaiono **solo quando li accendi** con il pulsante **◎** a destra; s
 
 Con ◎ acceso vedi anche, sottili e tratteggiati in bianco, i riferimenti scaricati (banchine e moli) e i segnalamenti come puntini: così sai sempre da cosa viene misurata la distanza. In ⚙︎ scegli **Riferimenti entro** (200, 500, 1000 o 2000 m): oltre quella distanza non viene preso niente. Le boe d'ormeggio in mezzo ai bacini sono escluse, bitte e briccole restano.
 
+**Le tue banchine (✎)**: con ◎ acceso compare il pulsante **✎**. Toccalo, poi tocca la carta sul bordo della banchina, in due o più punti (aggiungine dove la banchina piega). **Annulla ultimo** toglie l'ultimo punto, **Salva** chiede un nome (per esempio "Banchina 25"). La linea viola viene usata per le distanze come i riferimenti della carta, e ha la precedenza perché l'hai verificata tu. Senza pallini selezionati, toccare una tua banchina chiede se eliminarla.
+
 I riferimenti si scaricano da soli da OpenStreetMap/OpenSeaMap in un raggio di 5 km quando c'è rete, e restano in memoria. Sotto le distanze leggi sempre lo stato, per esempio quanti segnalamenti e quante banchine ci sono in memoria, oppure perché lo scaricamento non è riuscito. In ⚙︎ c'è **Riscarica riferimenti** per scaricarli di nuovo.
 **Moli e banchine di OpenStreetMap possono essere spostati di qualche metro**: per gli accosti usa i tuoi punti, verificati sul posto.
 

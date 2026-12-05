@@ -55,6 +55,10 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 #dist .r b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #dist .st{font-size:12px;color:var(--muted);padding-top:3px}
 .lbl{background:none;border:0}
+#trace{position:absolute;left:8px;right:64px;bottom:28px;z-index:600;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:none;font-size:14px}
+#trace .row{display:flex;gap:6px;margin-top:6px}
+#trace .row button{flex:1;background:var(--line);color:var(--text);border:0;border-radius:8px;height:40px;font-size:14px;font-weight:700}
+#trace .row button.on{background:var(--accent);color:#000}
 .lbl span{display:inline-block;transform:translate(-50%,-50%);background:rgba(15,20,28,.72);color:#fff;font:600 12px -apple-system,sans-serif;padding:1px 5px;border-radius:5px;white-space:nowrap}
 .lbl.g span{font-size:12px;padding:1px 5px}
 #dist .row{display:flex;gap:6px;margin-top:6px}
@@ -79,11 +83,13 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
     <button id="bFollow" class="on">⌖</button>
     <button id="bMot">TM</button>
     <button id="bPts">◎</button>
+    <button id="bTrace" style="display:none">✎</button>
     <button id="bLayer">SAT</button>
     <button id="bNight">☾</button>
     <button id="bSet">⚙︎</button>
   </div>
   <div id="vrm"></div>
+  <div id="trace"><div id="traceTxt"></div><div class="row"><button id="tUndo">Annulla ultimo</button><button id="tSave" class="on">Salva</button><button id="tExit">Esci</button></div></div>
   <div id="dist"><div id="distRows"></div><div class="st" id="distSt"></div>
     <div class="row"><button id="bPick">Scegli punto</button><button id="bNear" class="on">Più vicino</button><button id="bRef">Tutto</button><button id="bDistX">✕</button></div></div>
   <div id="start">
@@ -135,7 +141,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.3</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.4</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -541,7 +547,8 @@ function featStatus(){
   if (featLoading) return "Scarico i riferimenti della carta…";
   const n = feats.filter(f => !f.line).length, l = feats.length - n;
   if (!feats.length) return featErr ? `Riferimenti non scaricati (${featErr}): riprovo tra un minuto.` : "Riferimenti non ancora scaricati: serve la rete.";
-  return `${n} segnalamenti, ${l} tratti di molo/banchina, ${mine.length} punti tuoi.`;
+  const ml = mine.filter(m => m.line).length;
+  return `${n} segnalamenti, ${l} tratti di molo/banchina, ${mine.length - ml} punti e ${ml} banchine tue.`;
 }
 function featNote(){ $("featNote").textContent = featStatus(); drawRefs(); }
 // con ◎ acceso si vedono, sottili, i riferimenti scaricati: così sai da cosa vengono misurate le distanze
@@ -613,6 +620,14 @@ function saveMine(){ try { localStorage.setItem("pilotnav-mine", JSON.stringify(
 function drawMine(){
   mineLayer.clearLayers();
   mine.forEach((m, i) => {
+    if (m.line){                                                     // banchina tracciata da te
+      L.polyline(m.pts, { color: "#000", weight: 5, opacity: .3, interactive: false }).addTo(mineLayer);
+      const ln = L.polyline(m.pts, { color: "#d500f9", weight: 2.5, opacity: 1 }).addTo(mineLayer);
+      const mid = m.pts[Math.floor((m.pts.length - 1) / 2)], mid2 = m.pts[Math.ceil((m.pts.length - 1) / 2)];
+      L.marker([(mid[0] + mid2[0]) / 2, (mid[1] + mid2[1]) / 2], { interactive: false, icon: L.divIcon({ className: "lbl g", html: `<span>${esc(m.name)}</span>`, iconSize: null }) }).addTo(mineLayer);
+      ln.on("click", ev => { L.DomEvent.stop(ev); if (!tracing && confirm(`Eliminare la banchina "${m.name}"?`)){ mine.splice(i, 1); saveMine(); } });
+      return;
+    }
     const mk = L.circleMarker(m.pts[0], { radius: 6, color: "#fff", weight: 1.5, fillColor: "#d500f9", fillOpacity: 1 }).addTo(mineLayer);
     L.marker(m.pts[0], { interactive: false, icon: L.divIcon({ className: "lbl g", html: `<span style="transform:translate(10px,-50%)">${esc(m.name)}</span>`, iconSize: null }) }).addTo(mineLayer);
     mk.on("click", ev => {
@@ -622,8 +637,35 @@ function drawMine(){
     });
   });
 }
+/* ---------------- tracciare una banchina: tocchi i punti del bordo, poi Salva ---------------- */
+let tracing = false, tracePts = [];
+const traceL = L.polyline([], { color: "#d500f9", weight: 2.5, dashArray: "6 5", interactive: false });
+const traceDots = L.layerGroup();
+function traceDraw(){
+  traceL.setLatLngs(tracePts); traceDots.clearLayers();
+  tracePts.forEach(p => L.circleMarker(p, { radius: 4, color: "#fff", weight: 1.5, fillColor: "#d500f9", fillOpacity: 1, interactive: false }).addTo(traceDots));
+  const len = tracePts.slice(1).reduce((s, p, i) => s + distBrg(tracePts[i], p).d, 0);
+  $("traceTxt").textContent = tracePts.length < 2 ? `Tocca la carta sul bordo della banchina: ${tracePts.length ? "ancora almeno un punto" : "primo punto"}.`
+    : `${tracePts.length} punti · ${Math.round(len)} m. Aggiungi altri punti se la banchina piega, poi Salva.`;
+  $("tSave").disabled = tracePts.length < 2;
+}
+function traceMode(on){
+  tracing = on; tracePts = []; $("trace").style.display = on ? "block" : "none"; $("bTrace").classList.toggle("on", on);
+  if (on){ traceL.addTo(map); traceDots.addTo(map); follow = false; $("bFollow").classList.remove("on"); picking = false; traceDraw(); }
+  else { map.removeLayer(traceL); map.removeLayer(traceDots); }
+}
+$("bTrace").onclick = () => traceMode(!tracing);
+$("tUndo").onclick = () => { tracePts.pop(); traceDraw(); };
+$("tExit").onclick = () => traceMode(false);
+$("tSave").onclick = () => {
+  if (tracePts.length < 2) return;
+  const n = prompt("Nome della banchina (es. Banchina 25):", "Banchina");
+  if (!n || !n.trim()) return;
+  mine.push({ name: n.trim().slice(0, 40), line: true, pts: tracePts.map(p => [+p[0].toFixed(7), +p[1].toFixed(7)]), mine: true });
+  saveMine(); traceMode(false);
+};
 map.on("contextmenu", e => {
-  if (!cfg.showPts) return;                     // i punti si aggiungono solo con ◎ attivo
+  if (!cfg.showPts || tracing) return;                     // i punti si aggiungono solo con ◎ attivo
   const n = prompt("Nome del punto (es. Testata molo 25):");
   if (n && n.trim()){ mine.push({ name: n.trim().slice(0, 40), pts: [[e.latlng.lat, e.latlng.lng]], mine: true }); saveMine(); }
 });
@@ -644,6 +686,7 @@ $("bNight").onclick = () => { cfg.night = !cfg.night; save(); applyLook(); };
 function applyPts(){
   $("bPts").classList.toggle("on", cfg.showPts);
   const layers = [refLayer, ...Object.values(ptMk), mineLayer];
+  $("bTrace").style.display = cfg.showPts ? "" : "none"; if (!cfg.showPts && tracing) traceMode(false);
   if (cfg.showPts) layers.forEach(l => { if (!map.hasLayer(l)) l.addTo(map); });
   else {
     layers.forEach(l => map.removeLayer(l));
@@ -655,6 +698,7 @@ function applyMot(){ $("bMot").textContent = cfg.motion; $("bMot").classList.tog
 $("bMot").onclick = () => { cfg.motion = cfg.motion === "TM" ? "RM" : "TM"; save(); applyMot(); follow = true; $("bFollow").classList.add("on"); if (cur) map.setView([cur.lat, cur.lon], map.getZoom(), { animate: false }); };
 $("bPts").onclick = () => { cfg.showPts = !cfg.showPts; save(); applyPts(); };
 map.on("click", e => {
+  if (tracing){ tracePts.push([e.latlng.lat, e.latlng.lng]); traceDraw(); return; }
   if (picking){ target = { q: [e.latlng.lat, e.latlng.lng], name: "punto scelto" }; picking = false; targetMk.setLatLng(target.q).addTo(map); distButtons(); render(true); return; }
   if (vrmPt){ vrmPt = null; [vrmC, vrmC2].forEach(l => map.removeLayer(l)); eblL.set([]); $("vrm").style.display = "none"; return; }
   vrmPt = [e.latlng.lat, e.latlng.lng]; vrmC.addTo(map); vrmC2.addTo(map); render(true);

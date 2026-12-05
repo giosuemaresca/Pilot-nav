@@ -122,7 +122,9 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <label>Smorzamento ROT <select id="cRotTau"><option value="3">Basso (3 s)</option><option value="8">Medio (8 s)</option><option value="15">Alto (15 s)</option></select></label>
   <label>Inverti segno ROT <input id="cRotInv" type="checkbox" style="width:auto"></label>
   <div class="note">Prova: ruota il telefono appoggiato in senso orario, la ROT deve diventare positiva (verso dritta).</div>
-  <div class="bar"><button id="bZero">Azzera ROT (nave in rotta)</button></div>
+  <label>Zero automatico ROT <input id="cRotAuto" type="checkbox" style="width:auto"></label>
+  <div class="note" id="biasNote"></div>
+  <div class="bar"><button id="bZero">Azzera ROT a mano (nave dritta)</button></div>
 
   <h3>Distanze</h3>
   <div class="note">Tocca uno o più pallini sulla sagoma (prua, poppa, masconi, giardinetti): per ognuno vedi la distanza dal riferimento più vicino della carta o dal punto che scegli. Pressione lunga sulla carta = salva un punto tuo.</div>
@@ -133,7 +135,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.2</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.3</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -143,7 +145,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 const D2R = Math.PI / 180, KN = 1.943844;
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const cfg = { loa: 180, beam: 28, bow: 150, off: 0, hdgSrc: "auto", compOff: null, rotSrc: "gyro", rotInv: false, rotBias: 0,
+const cfg = { loa: 180, beam: 28, bow: 150, off: 0, hdgSrc: "auto", compOff: null, rotSrc: "gyro", rotInv: false, rotBias: 0, rotAuto: true,
               predM: 3, trail: 10, sat: false, night: false, rotTau: 8, refMode: "all", showPts: false, motion: "TM" };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem("pilotnav") || "{}")); } catch(e){}
 if (!(cfg.predM > 0)) cfg.predM = Array.isArray(cfg.predT) ? Math.max(...cfg.predT) : 3;
@@ -289,7 +291,42 @@ function onOrient(e){
   if (h == null) return;
   if (st.comp == null) st.comp = h;
   else { const d = ((h - st.comp + 540) % 360) - 180; st.comp = (st.comp + d * 0.2 + 360) % 360; }
+  // storico della bussola "srotolato" (senza salti 359→0), 5 campioni al secondo, ultimi 30 s
+  const now = Date.now(), H = compHist;
+  if (!H.length || now - H[H.length - 1].t >= 200){
+    const last = H.length ? H[H.length - 1].u : h, u = last + (((h - last) % 360) + 540) % 360 - 180;
+    H.push({ t: now, u }); while (H.length && now - H[0].t > 30000) H.shift();
+  }
 }
+const compHist = [];
+// pendenza (°/min) dei campioni {t, u} con i minimi quadrati
+function slope(pts){
+  const n = pts.length; if (n < 10) return null;
+  const t0 = pts[0].t; let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (const p of pts){ const x = (p.t - t0) / 60000; sx += x; sy += p.u; sxx += x * x; sxy += x * p.u; }
+  const den = n * sxx - sx * sx; return den ? (n * sxy - sx * sy) / den : null;
+}
+/* Zero automatico del giroscopio.
+   Il giroscopio dell'iPhone ha un piccolo errore di zero (anche fermo segna qualche °/min).
+   Lo si stima confrontandolo con fonti che non hanno quell'errore:
+   - la bussola: se negli ultimi 20 s gira meno di 3 °/min, quello che il giroscopio segna in più è errore;
+   - il COG del GPS: nave dritta oltre 3 nodi.
+   Se la nave gira davvero (evoluzione con i rimorchiatori), girano sia bussola sia giroscopio e non si corregge nulla. */
+let biasStart = Date.now(), biasSaved = 0, biasSrc = "";
+function autoBias(){
+  if (!cfg.rotAuto || st.demo || cfg.rotSrc !== "gyro" || !st.gyroT || performance.now() - st.gyroT > 1000) return;
+  if (performance.now() < handledUntil + 5000) return;                         // telefono appena toccato: aspetta
+  let target = null;
+  const win = compHist.filter(p => Date.now() - p.t <= 20000);
+  const rc = win.length && win[win.length - 1].t - win[0].t >= 15000 ? slope(win) : null;
+  if (rc != null && Math.abs(rc) < 3){ target = st.rotRaw - rc; biasSrc = "bussola"; }
+  else if ((st.sog || 0) > 3 && (st.acc || 99) <= 15 && Math.abs(st.rotCog) < 1){ target = st.rotRaw - st.rotCog; biasSrc = "GPS"; }
+  if (target == null || Math.abs(target) > 60) return;
+  const tau = Date.now() - biasStart < 60000 ? 10 : 40;                         // all'inizio converge in fretta
+  cfg.rotBias += (target - cfg.rotBias) * (1 - Math.exp(-1 / tau));
+  if (Date.now() - biasSaved > 30000){ biasSaved = Date.now(); save(); }
+}
+setInterval(autoBias, 1000);
 async function startSensors(){
   try {
     if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission();
@@ -512,8 +549,11 @@ const refLayer = L.layerGroup();
 function drawRefs(){
   refLayer.clearLayers();
   const lines = feats.filter(f => f.line).map(f => f.pts);
-  if (lines.length) L.polyline(lines, { color: "#fff", weight: 1, opacity: .75, dashArray: "2 4", interactive: false }).addTo(refLayer);
-  feats.filter(f => !f.line).forEach(f => L.circleMarker(f.pts[0], { radius: 3, color: "#000", weight: 1, fillColor: "#fff", fillOpacity: .9, interactive: false }).addTo(refLayer));
+  if (lines.length){
+    L.polyline(lines, { color: "#000", weight: 3.5, opacity: .25, interactive: false }).addTo(refLayer);
+    L.polyline(lines, { color: "#00e5ff", weight: 1.5, opacity: .9, interactive: false }).addTo(refLayer);
+  }
+  feats.filter(f => !f.line).forEach(f => L.circleMarker(f.pts[0], { radius: 2, color: "#000", weight: .8, fillColor: "#fff", fillOpacity: .9, interactive: false }).addTo(refLayer));
 }
 function parseOverpass(j){
   const out = [], seen = new Set();
@@ -626,7 +666,7 @@ function offNote(){ $("offNote").textContent = cfg.compOff == null ? "Scrivi la 
 $("bSet").onclick = () => {
   $("cLoa").value = cfg.loa; $("cBeam").value = cfg.beam; $("cBow").value = cfg.bow; $("cOff").value = cfg.off;
   $("cPredM").value = cfg.predM; $("cRefMax").value = cfg.refMax;
-  $("cHdgSrc").value = cfg.hdgSrc; $("cRotSrc").value = cfg.rotSrc; $("cRotInv").checked = cfg.rotInv; $("cRotTau").value = cfg.rotTau;
+  $("cHdgSrc").value = cfg.hdgSrc; $("cRotSrc").value = cfg.rotSrc; $("cRotInv").checked = cfg.rotInv; $("cRotTau").value = cfg.rotTau; $("cRotAuto").checked = cfg.rotAuto; biasNote();
   $("cTrail").value = cfg.trail; sternNote(); offNote(); featNote();
   $("set").style.display = "flex";
 };
@@ -636,13 +676,16 @@ $("bAlign").onclick = () => {
   if (isNaN(g) || st.comp == null){ $("offNote").textContent = st.comp == null ? "Bussola dell'iPhone non disponibile: avvia i sensori." : "Inserisci la prora (0–359)."; return; }
   cfg.compOff = ((g - st.comp + 540) % 360) - 180; save(); offNote(); $("cGyro").value = "";
 };
-$("bZero").onclick = () => { cfg.rotBias = st.rotRaw; save(); $("bZero").textContent = "ROT azzerata ✓"; setTimeout(() => $("bZero").textContent = "Azzera ROT (nave in rotta)", 1500); };
+$("bZero").onclick = () => { cfg.rotBias = st.rotRaw; save(); $("bZero").textContent = "ROT azzerata ✓"; setTimeout(() => $("bZero").textContent = "Azzera ROT a mano (nave dritta)", 1500); };
+function biasNote(){ $("biasNote").textContent = `Correzione giroscopio: ${cfg.rotBias >= 0 ? "+" : ""}${cfg.rotBias.toFixed(1)} °/min` +
+  (cfg.rotAuto ? (biasSrc ? ` (automatica, da ${biasSrc}).` : " (automatica, in attesa di bussola o GPS stabili).") : " (manuale)."); }
+setInterval(() => { if ($("set").style.display === "flex") biasNote(); }, 1000);
 $("bClose").onclick = () => {
   cfg.loa = Math.max(5, +$("cLoa").value || cfg.loa); cfg.beam = Math.max(2, +$("cBeam").value || cfg.beam);
   cfg.bow = Math.min(cfg.loa, Math.max(0, +$("cBow").value || 0)); cfg.off = +$("cOff").value || 0;
   const pm = parseFloat(String($("cPredM").value).replace(",", ".")); if (pm > 0) cfg.predM = Math.min(15, pm);
   cfg.refMax = +$("cRefMax").value || 500;
-  cfg.hdgSrc = $("cHdgSrc").value; cfg.rotSrc = $("cRotSrc").value; cfg.rotInv = $("cRotInv").checked; cfg.rotTau = +$("cRotTau").value;
+  cfg.hdgSrc = $("cHdgSrc").value; cfg.rotSrc = $("cRotSrc").value; cfg.rotInv = $("cRotInv").checked; cfg.rotTau = +$("cRotTau").value; cfg.rotAuto = $("cRotAuto").checked;
   cfg.trail = +$("cTrail").value;
   save(); $("set").style.display = "none"; hdgF = null; render(true);
 };

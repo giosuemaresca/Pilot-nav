@@ -1,0 +1,69 @@
+# Pilot Nav: la nave sulla carta con l'iPhone (e il Garmin GLO 2)
+
+## Cosa mostra
+- La nave in scala reale sulla carta (OpenStreetMap con OpenSeaMap) o sul satellite. La sagoma è disegnata attorno al punto dove ti trovi tu. Quando è troppo piccola per vedersi, al suo posto compare il simbolo ECDIS a due cerchi.
+- SOG, COG, HDG e ROT, con una barra della ROT (verso destra = accostata a dritta).
+- La **previsione a "binario"**: una fascia leggera che mostra tutto lo spazio che la nave occuperà da ora fino ai minuti impostati, seguendo la curva data da velocità, rotta e ROT, con la sagoma disegnata alla fine.
+- La scia, VRM/EBL toccando la carta, la modalità notte, lo schermo sempre acceso e la cache della carta per l'uso offline.
+- **Movimento fluido**: la carta si ridisegna 30 volte al secondo. iOS fornisce una posizione al secondo (anche con il GLO 2); tra un fix e l'altro la nave avanza stimata con SOG, COG e ROT, e la prora gira subito con il giroscopio. Quando arriva il fix nuovo la differenza viene assorbita in mezzo secondo, senza scatti.
+- Presentazione secondo le convenzioni ECDIS (IHO S-52): con lo zoom lontano la nave diventa il simbolo a due cerchi concentrici con la linea di prora.
+- Le linee sono sottili con un leggero bordo scuro sotto il colore, così si leggono sul blu della carta, sulla terra e sul satellite.
+
+## 1. Metterla online (una volta sola, gratis)
+L'iPhone dà GPS e giroscopio a una pagina web solo se è in **HTTPS**, quindi la cartella va pubblicata su un sito.
+1. Vai su **app.netlify.com/drop** e crea un account gratuito.
+2. Trascina la cartella `pilot-phone` nella pagina: ottieni un indirizzo `https://….netlify.app`.
+3. **Aggiornamenti**: apri lo stesso sito, vai su **Deploys** e trascina la cartella nuova. Non creare un sito nuovo, altrimenti perdi impostazioni e punti salvati.
+
+## 2. Sull'iPhone
+1. Apri l'indirizzo in **Safari**, tocca **Condividi → Aggiungi alla schermata Home** e da lì in poi usa l'icona.
+2. Tocca **Avvia sensori** e consenti posizione e movimento ("Posizione esatta" attiva).
+3. Con la rete attiva, sfoglia una volta la zona del porto ai diversi zoom: la carta resta in memoria.
+
+## 3. Garmin GLO 2
+- Abbinalo in **Impostazioni → Bluetooth**. iOS lo usa da solo al posto del GPS interno, anche per Pilot Nav e iSailor.
+- Mettilo dove vede il cielo: vetro della plancia o aletta. L'iPhone lo appoggi dove ti è comodo.
+- Per verificare che lo stia usando, guarda il riquadro della posizione: deve mostrare circa **±3–5 m · 60/min**, e sopra la velocità deve comparire **SOG GPS**.
+- Con un segnale così buono l'app calcola SOG e COG su una finestra più corta (10 s invece di 20 s) e li rende più reattivi.
+- Il GLO non dà la prora (ha una sola antenna): per quella continua a servire **Allinea a girobussola**.
+
+## 4. A ogni nave (⚙︎)
+- Inserisci **lunghezza**, **larghezza**, **tua distanza da prua** e **scostamento dall'asse** (+ a dritta, − a sinistra).
+- **Previsione (minuti)**: per quanti minuti disegnare il "binario", da 0,5 a 15.
+- Appoggia il telefono **fermo**, con la parte alta verso prua.
+- **Allinea a girobussola**: scrivi la prora che leggi sulla girobussola e premi Allinea.
+- **Azzera ROT**: premilo con la nave in rotta dritta.
+- **Smorzamento ROT**: basso, medio o alto. Più è alto, più la ROT è calma ma reagisce in ritardo.
+
+## 5. True Motion e Relative Motion (pulsante TM/RM)
+- **TM (True Motion)**: la carta resta ferma e la nave si muove. Quando la nave arriva vicino al bordo dello schermo, la carta si risposta e rimette la nave indietro, con spazio libero davanti alla prua.
+- **RM (Relative Motion)**: la nave resta ferma sullo schermo, spostata indietro rispetto alla rotta, e la carta scorre sotto.
+- Se trascini la carta con il dito il movimento automatico si sospende: premi **⌖** per tornare alla nave. La scelta resta salvata.
+
+## 6. Distanze dalla sagoma (pulsante ◎)
+I punti compaiono **solo quando li accendi** con il pulsante **◎** a destra; spegnendolo spariscono insieme alle distanze.
+- Sulla sagoma ci sono 6 pallini: **prua, poppa, mascone dritta e sinistra, giardinetto dritta e sinistra**.
+- **Puoi selezionarne più di uno insieme**: ognuno ha la sua linea rossa e la distanza scritta sulla carta, e tutte sono elencate nel riquadro in alto. Tocca di nuovo un pallino per toglierlo.
+- **Più vicino**: ogni pallino misura dal riferimento più vicino della carta. Il pulsante accanto sceglie quali riferimenti considerare:
+  - **Tutto**: segnalamenti più moli, banchine e costa;
+  - **Segnalam.**: solo boe, mede, fanali e punti cospicui;
+  - **Banchine**: solo moli, banchine e costa.
+
+  I tuoi punti salvati contano sempre.
+- **Scegli punto**: tocca la carta dove vuoi, e tutti i pallini selezionati misurano da lì.
+- **✕**: deseleziona tutto.
+- **I tuoi punti**: con ◎ acceso, una pressione lunga sulla carta salva un punto con un nome (per esempio "Testata molo 25"). Con un pallino selezionato, toccare un tuo punto misura la distanza da quello; senza pallini selezionati, il tocco ti chiede se eliminarlo.
+
+Con ◎ acceso vedi anche, sottili e tratteggiati in bianco, i riferimenti scaricati (banchine e moli) e i segnalamenti come puntini: così sai sempre da cosa viene misurata la distanza. In ⚙︎ scegli **Riferimenti entro** (200, 500, 1000 o 2000 m): oltre quella distanza non viene preso niente. Le boe d'ormeggio in mezzo ai bacini sono escluse, bitte e briccole restano.
+
+I riferimenti si scaricano da soli da OpenStreetMap/OpenSeaMap in un raggio di 5 km quando c'è rete, e restano in memoria. Sotto le distanze leggi sempre lo stato, per esempio quanti segnalamenti e quante banchine ci sono in memoria, oppure perché lo scaricamento non è riuscito. In ⚙︎ c'è **Riscarica riferimenti** per scaricarli di nuovo.
+**Moli e banchine di OpenStreetMap possono essere spostati di qualche metro**: per gli accosti usa i tuoi punti, verificati sul posto.
+
+## 7. Se manca la velocità
+- **SOG GPS** vuol dire che la velocità arriva dal ricevitore; **SOG calc.** vuol dire che l'app la calcola dallo spostamento.
+- **no GPS** (rosso) vuol dire che la posizione arriva da Wi-Fi o rete cellulare: avvicina il telefono ai vetri oppure usa il GLO 2.
+
+## Limiti
+- La carta OpenSeaMap **non è una carta ufficiale**.
+- La carta è sempre con il nord in alto.
+- È un ausilio personale, non sostituisce gli strumenti di bordo.

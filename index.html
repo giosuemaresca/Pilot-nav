@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pilot Nav">
+<meta name="theme-color" content="#0b1118">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Pilot Nav</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#0b1118;--panel:#121b25;--line:#24313f;--text:#e6edf3;--muted:#8b9bab;--accent:#4fc3f7;--own:#ffd54f;--warn:#ffb74d;--bad:#ff5252;--ok:#4caf50}
+body.night{--bg:#000;--panel:#0a0303;--line:#2a0d0d;--text:#c45050;--muted:#7a2e2e;--accent:#b03a3a;--own:#d05050;--warn:#d05a2a;--bad:#ff3030;--ok:#7a2e2e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,Roboto,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#data{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+#data>div{background:var(--panel);padding:5px 6px}
+.k{font-size:10px;color:var(--muted);text-transform:uppercase;white-space:nowrap}
+.v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v small{font-size:11px;font-weight:600;color:var(--muted);margin-left:2px}
+#rotbar{grid-column:span 4;height:8px;position:relative;padding:0!important}
+#rotbar i{position:absolute;top:0;bottom:0;background:var(--accent)}
+#rotbar b{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--muted)}
+#pos{grid-column:span 4;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-variant-numeric:tabular-nums;gap:6px}
+#gps{font-size:11px;padding:2px 6px;border-radius:6px;background:var(--line)}
+#gps.ok{background:var(--ok);color:#000}#gps.warn{background:var(--warn);color:#000}#gps.bad{background:var(--bad);color:#000}
+#wrap{position:relative;flex:1}
+#map{position:absolute;inset:0;background:#aad3df}
+body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg) saturate(2.5)}
+.ctl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:500}
+.ctl button,.bar button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;min-width:48px;height:44px;font-size:14px;font-weight:700;padding:0 10px}
+.ctl button.on,.bar button.on{background:var(--accent);color:#000;border-color:var(--accent)}
+#vrm{position:absolute;left:8px;bottom:8px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:14px;font-variant-numeric:tabular-nums;display:none}
+#start{position:absolute;inset:0;z-index:900;background:rgba(11,17,24,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+#start h2{margin:0}#start p{color:var(--muted);margin:0;max-width:340px;font-size:15px}
+#start button{background:var(--accent);color:#000;border:0;border-radius:12px;font-size:17px;font-weight:700;padding:14px 22px;min-width:220px}
+#start button.sec{background:var(--line);color:var(--text)}
+#set{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;z-index:1000}
+#set .box{background:var(--panel);width:100%;max-height:85vh;overflow:auto;padding:12px 14px calc(14px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;border-top:1px solid var(--line)}
+#set h3{margin:12px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase}
+#set label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+#set input,#set select{background:var(--line);color:var(--text);border:0;border-radius:6px;padding:7px;font-size:16px;width:110px;text-align:right}
+#set select{width:auto;text-align:left}
+#set .note{font-size:12px;color:var(--muted);padding:4px 0}
+.bar{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.bar button{flex:1}
+.leaflet-control-attribution{font-size:9px}
+#dist{position:absolute;left:8px;right:64px;top:8px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 9px;display:none;font-size:14px;max-height:55%;overflow:auto}
+#dist .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
+#dist .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#dist .r b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#dist .st{font-size:12px;color:var(--muted);padding-top:3px}
+.lbl{background:none;border:0}
+.lbl span{display:inline-block;transform:translate(-50%,-50%);background:rgba(15,20,28,.72);color:#fff;font:600 12px -apple-system,sans-serif;padding:1px 5px;border-radius:5px;white-space:nowrap}
+.lbl.g span{font-size:12px;padding:1px 5px}
+#dist .row{display:flex;gap:6px;margin-top:6px}
+#dist .row button{flex:1;background:var(--line);color:var(--text);border:0;border-radius:8px;height:38px;font-size:13px;font-weight:700}
+#dist .row button.on{background:var(--accent);color:#000}
+</style>
+</head>
+<body>
+
+<section id="data">
+  <div><div class="k" id="kSog">SOG</div><div class="v" id="dSog">—<small>kn</small></div></div>
+  <div><div class="k">COG</div><div class="v" id="dCog">—<small>°</small></div></div>
+  <div><div class="k" id="kHdg">HDG</div><div class="v" id="dHdg">—<small>°</small></div></div>
+  <div><div class="k">ROT</div><div class="v" id="dRot">—<small>°/m</small></div></div>
+  <div id="rotbar"><b></b><i id="rotFill"></i></div>
+  <div id="pos"><span id="dLat">—</span><span id="gps">GPS —</span><span id="dLon">—</span></div>
+</section>
+
+<div id="wrap">
+  <div id="map"></div>
+  <div class="ctl">
+    <button id="bFollow" class="on">⌖</button>
+    <button id="bMot">TM</button>
+    <button id="bPts">◎</button>
+    <button id="bLayer">SAT</button>
+    <button id="bNight">☾</button>
+    <button id="bSet">⚙︎</button>
+  </div>
+  <div id="vrm"></div>
+  <div id="dist"><div id="distRows"></div><div class="st" id="distSt"></div>
+    <div class="row"><button id="bPick">Scegli punto</button><button id="bNear" class="on">Più vicino</button><button id="bRef">Tutto</button><button id="bDistX">✕</button></div></div>
+  <div id="start">
+    <h2>Pilot Nav</h2>
+    <p>Usa il GPS (interno o Garmin GLO 2) e il giroscopio dell'iPhone. Appoggia il telefono fermo in plancia, con la parte alta verso prua.</p>
+    <button id="bStart">Avvia sensori</button>
+    <button id="bDemo" class="sec">Demo (senza sensori)</button>
+  </div>
+</div>
+
+<div id="set"><div class="box">
+  <h3>Nave</h3>
+  <label>Lunghezza fuori tutto (m) <input id="cLoa" type="number" inputmode="decimal"></label>
+  <label>Larghezza (m) <input id="cBeam" type="number" inputmode="decimal"></label>
+  <label>Mia distanza da prua (m) <input id="cBow" type="number" inputmode="decimal"></label>
+  <div class="note" id="sternNote"></div>
+  <label>Scostamento da asse (m) <input id="cOff" type="number" inputmode="decimal"></label>
+  <div class="note">Positivo = io sono a dritta dell'asse, negativo = a sinistra, 0 = sull'asse.</div>
+
+  <h3>Previsione</h3>
+  <label>Previsione (minuti) <input id="cPredM" type="number" inputmode="decimal" step="0.5" min="0.5" max="15"></label>
+  <div class="note">La fascia ("binario") mostra lo spazio che la nave occuperà da ora fino a quel tempo, con la sagoma disegnata alla fine.</div>
+
+  <h3>Prora</h3>
+  <label>Fonte HDG <select id="cHdgSrc">
+    <option value="auto">Auto (COG in moto, bussola da fermo)</option>
+    <option value="compass">Bussola corretta</option>
+    <option value="cog">Solo COG</option>
+  </select></label>
+  <label>Allinea a girobussola: HDG nave <input id="cGyro" type="number" inputmode="decimal" placeholder="es. 245"></label>
+  <div class="note" id="offNote"></div>
+  <div class="bar"><button id="bAlign">Allinea</button></div>
+
+  <h3>Rate of turn</h3>
+  <label>Fonte ROT <select id="cRotSrc"><option value="gyro">Giroscopio</option><option value="cog">Variazione del COG</option></select></label>
+  <label>Smorzamento ROT <select id="cRotTau"><option value="3">Basso (3 s)</option><option value="8">Medio (8 s)</option><option value="15">Alto (15 s)</option></select></label>
+  <label>Inverti segno ROT <input id="cRotInv" type="checkbox" style="width:auto"></label>
+  <div class="note">Prova: ruota il telefono appoggiato in senso orario, la ROT deve diventare positiva (verso dritta).</div>
+  <div class="bar"><button id="bZero">Azzera ROT (nave in rotta)</button></div>
+
+  <h3>Distanze</h3>
+  <div class="note">Tocca uno o più pallini sulla sagoma (prua, poppa, masconi, giardinetti): per ognuno vedi la distanza dal riferimento più vicino della carta o dal punto che scegli. Pressione lunga sulla carta = salva un punto tuo.</div>
+  <label>Riferimenti entro <select id="cRefMax"><option value="200">200 m</option><option value="500">500 m</option><option value="1000">1000 m</option><option value="2000">2000 m</option></select></label>
+  <div class="note" id="featNote"></div>
+  <div class="bar"><button id="bFeat">Riscarica riferimenti</button><button id="bDelMine">Elimina punti miei</button></div>
+
+  <h3>Carta</h3>
+  <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
+  <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+"use strict";
+{
+const D2R = Math.PI / 180, KN = 1.943844;
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const cfg = { loa: 180, beam: 28, bow: 150, off: 0, hdgSrc: "auto", compOff: null, rotSrc: "gyro", rotInv: false, rotBias: 0,
+              predM: 3, trail: 10, sat: false, night: false, rotTau: 8, refMode: "all", showPts: false, motion: "TM" };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem("pilotnav") || "{}")); } catch(e){}
+if (!(cfg.predM > 0)) cfg.predM = Array.isArray(cfg.predT) ? Math.max(...cfg.predT) : 3;
+if (!cfg.refMax) cfg.refMax = 500;
+const save = () => { try { localStorage.setItem("pilotnav", JSON.stringify(cfg)); } catch(e){} };
+
+/* ---------------- stato ---------------- */
+const st = { fixTimes: [], sogSrc: "", fix: null, sog: null, cog: null, acc: null, rot: null, rotRaw: 0, rotCog: 0,
+             comp: null, hdg: null, lastHdg: null, hdgSrcUsed: "", lastFixT: 0, trail: [], demo: false };
+
+/* ---------------- carta ---------------- */
+const map = L.map("map", { zoomControl: false, maxZoom: 22, attributionControl: true, zoomSnap: 0.5 }).setView([42.094, 11.787], 14);
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
+const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 22, maxNativeZoom: 19, attribution: "Esri World Imagery" });
+const sea = L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 18, attribution: "© OpenSeaMap" });
+(cfg.sat ? sat : osm).addTo(map); sea.addTo(map);
+L.control.scale({ metric: true, imperial: false, position: "bottomright" }).addTo(map);
+
+/* ---------------- grafica ad alto contrasto ----------------
+   Ogni linea è disegnata due volte: sotto un bordo nero più largo, sopra il colore.
+   Così resta leggibile sul blu della carta, sulla terra e sul satellite. */
+const PAL = {
+  day:   { own: "#ffd400", pred: "#ffffff", trail: "#ff9100", dist: "#ff1744", vrm: "#00e5ff", pt: "#ffffff" },
+  night: { own: "#ff5a3c", pred: "#e08080", trail: "#b04a20", dist: "#ff2a2a", vrm: "#d06060", pt: "#e0a0a0" } };
+const pal = () => PAL[cfg.night ? "night" : "day"];
+const duals = [];
+function dual(kind, w, colorKey, extra = {}){
+  const make = o => (kind === "polygon" ? L.polygon([], o) : L.polyline([], o)).addTo(map);
+  const d = { kind, w, colorKey, extra,
+    h: make({ color: "#000", weight: w + 2, opacity: .4, fill: false, interactive: false, lineJoin: "round", dashArray: null }),
+    m: make(Object.assign({ weight: w, opacity: 1, interactive: false, lineJoin: "round" }, extra)) };
+  d.set = ll => { d.h.setLatLngs(ll); d.m.setLatLngs(ll); return d; };
+  d.paint = () => { const c = pal()[colorKey]; d.m.setStyle(Object.assign({ color: c }, kind === "polygon" && extra.fill !== false ? { fillColor: c } : {})); };
+  duals.push(d); return d;
+}
+const trailL = dual("line", 1.5, "trail", { opacity: .9 });
+// "binario": l'insieme di tutte le sagome lungo la traiettoria, riempito come un'unica forma (niente sovrapposizioni più scure)
+const swept = L.polygon([], { stroke: false, fillOpacity: .22, fillRule: "nonzero", interactive: false }).addTo(map);
+const predL = dual("line", 1, "pred", { dashArray: "5 6", opacity: .9 });
+const endL = dual("polygon", 1.5, "pred", { fill: false });
+const headL = dual("line", 1.2, "own");
+const shipL = dual("polygon", 2, "own", { fill: true, fillOpacity: .25 });
+// simbolo standard ECDIS della nave propria (due cerchi concentrici), quando la sagoma in scala è troppo piccola
+const osA = L.circleMarker([0, 0], { radius: 10, color: "#000", weight: 4, opacity: .4, fill: false, interactive: false });
+const osB = L.circleMarker([0, 0], { radius: 10, weight: 1.8, fill: false, interactive: false });
+const osC = L.circleMarker([0, 0], { radius: 5, color: "#000", weight: 3.5, opacity: .4, fill: false, interactive: false });
+const osD = L.circleMarker([0, 0], { radius: 5, weight: 1.5, fill: false, interactive: false });
+const osSym = [osA, osB, osC, osD];
+
+const vrmC = L.circle([0, 0], { radius: 0, color: "#000", weight: 3, opacity: .35, fill: false, interactive: false });
+const vrmC2 = L.circle([0, 0], { radius: 0, weight: 1.2, fill: false, dashArray: "6 5", interactive: false });
+const eblL = dual("line", 1.2, "vrm", { dashArray: "6 5" });
+const accCircle = L.circle([0, 0], { radius: 0, color: "#000", weight: 1, opacity: .6, fill: false, dashArray: "2 4", interactive: false }).addTo(map);
+const me = L.circleMarker([0, 0], { radius: 4, color: "#000", weight: 2, fillColor: "#fff", fillOpacity: 1, interactive: false }).addTo(map);
+let vrmPt = null, follow = true;
+const label = (cls) => L.marker([0, 0], { interactive: false, icon: L.divIcon({ className: "lbl " + cls, html: "", iconSize: null }) });
+function setLabel(mk, ll, text){ mk.setLatLng(ll); mk.setIcon(L.divIcon({ className: mk.options.icon.options.className, html: `<span>${text}</span>`, iconSize: null })); if (!map.hasLayer(mk)) mk.addTo(map); }
+
+
+/* ---------------- geometria locale (metri <-> lat/lon) ---------------- */
+function offset(lat, lon, east, north){ return [lat + north / 111320, lon + east / (111320 * Math.cos(lat * D2R))]; }
+function distBrg(a, b){
+  const n = (b[0] - a[0]) * 111320, e = (b[1] - a[1]) * 111320 * Math.cos(a[0] * D2R);
+  return { d: Math.hypot(e, n), b: (Math.atan2(e, n) / D2R + 360) % 360 };
+}
+// punto della nave (x = verso dritta, y = verso prua, metri rispetto a ME) -> lat/lon
+function shipPt(lat, lon, hdg, x, y){
+  const h = hdg * D2R;
+  return offset(lat, lon, x * Math.cos(h) + y * Math.sin(h), -x * Math.sin(h) + y * Math.cos(h));
+}
+const PTN = { PR: "Prua", MD: "Mascone dr.", MS: "Mascone sin.", GD: "Giardinetto dr.", GS: "Giardinetto sin.", PP: "Poppa" };
+function frame(){
+  const B = cfg.beam, yb = cfg.bow, ys = cfg.bow - cfg.loa, xo = -cfg.off, tp = Math.min(cfg.loa * 0.15, B * 1.6);
+  return { PR: [xo, yb], MD: [xo + B / 2, yb - tp], GD: [xo + B / 2, ys], PP: [xo, ys], GS: [xo - B / 2, ys], MS: [xo - B / 2, yb - tp] };
+}
+function hull(lat, lon, hdg, k = 1){
+  const f = frame();
+  return ["PR", "MD", "GD", "PP", "GS", "MS"].map(n => shipPt(lat, lon, hdg, f[n][0] * k, f[n][1] * k));
+}
+
+/* ---------------- GPS (interno o Garmin GLO 2) ---------------- */
+function onFix(p){
+  const c = p.coords, t = p.timestamp || Date.now();
+  const fix = { lat: c.latitude, lon: c.longitude, t, acc: c.accuracy || 99 };
+  st.acc = c.accuracy;
+  st.fixTimes.push(Date.now()); while (st.fixTimes.length && Date.now() - st.fixTimes[0] > 60000) st.fixTimes.shift();
+  st.trail.push(fix);
+  // velocità e rotta dal ricevitore (iOS manda -1 quando non le ha)
+  const gSog = c.speed != null && c.speed >= 0 ? c.speed * KN : null;
+  const gCog = c.heading != null && !isNaN(c.heading) && c.heading >= 0 ? c.heading : null;
+  // velocità e rotta dallo spostamento: finestra corta con un buon ricevitore (GLO 2: ±3 m), lunga con il GPS interno
+  const good = fix.acc <= 8, winMs = good ? 10000 : 20000;
+  let pSog = null, pCog = null, pReal = false;
+  const win = st.trail.filter(f => t - f.t <= winMs && f.acc <= 60);
+  if (win.length >= 2){
+    const a = win[0], b = win[win.length - 1], dt = (b.t - a.t) / 1000;
+    if (dt >= 3){
+      const db = distBrg([a.lat, a.lon], [b.lat, b.lon]), noise = Math.max(good ? 4 : 6, (a.acc + b.acc) * 0.6);
+      pReal = db.d > noise; pSog = pReal ? db.d / dt * KN : 0; pCog = pReal ? db.b : null;
+    }
+  }
+  let sog = null, src = "";
+  if (gSog != null && gSog > 0.3){ sog = gSog; src = "GPS"; }
+  else if (pReal){ sog = pSog; src = "calc."; }
+  else if (gSog != null){ sog = gSog; src = "GPS"; }
+  else if (pSog != null){ sog = pSog; src = "calc."; }
+  const cog = gCog != null && gSog > 0.3 ? gCog : pCog;
+  if (cog != null && st.cog != null && st.fix && sog > 1.5){         // ROT da variazione del COG (alternativa)
+    const dc = ((cog - st.cog + 540) % 360) - 180, dt = (t - st.fix.t) / 60000;
+    if (dt > 0 && dt < 0.2){ const a = 1 - Math.exp(-dt * 60 / cfg.rotTau); st.rotCog = st.rotCog * (1 - a) + (dc / dt) * a; }
+  }
+  if (sog != null){ const k = good ? 0.7 : 0.5; st.sog = st.sog == null ? sog : st.sog * (1 - k) + sog * k; }
+  st.sogSrc = src;
+  if (cog != null) st.cog = cog;
+  // la posizione mostrata era stimata: la differenza con il fix nuovo si assorbe in ~0,5 s (niente scatti)
+  if (st.disp){ const e = distBrg([fix.lat, fix.lon], st.disp).d; st.corr = e < 60 ? [st.disp[0] - fix.lat, st.disp[1] - fix.lon] : null; st.corrT = Date.now(); }
+  st.fix = fix; st.lastFixT = Date.now(); st.trailDirty = true;
+  const lim = t - cfg.trail * 60000; while (st.trail.length && st.trail[0].t < lim) st.trail.shift();
+}
+
+/* ---------------- giroscopio e bussola ---------------- */
+let gUp = [0, 0, 1], lastMotion = 0, handledUntil = 0;
+function onMotion(e){
+  const g = e.accelerationIncludingGravity, r = e.rotationRate;
+  if (!g || !r || g.x == null) return;
+  const n = Math.hypot(g.x, g.y, g.z) || 1, up = [-g.x / n, -g.y / n, -g.z / n];   // su iOS "su" = -g
+  const now = performance.now(), dt = lastMotion ? Math.min((now - lastMotion) / 1000, 0.5) : 0.02; lastMotion = now;
+  const wTot = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0);
+  if (wTot > 20 || Math.abs(n - 9.81) > 2.5){ handledUntil = now + 1500; return; }  // telefono preso in mano
+  if (now < handledUntil) return;
+  gUp = gUp.map((v, i) => v * 0.98 + up[i] * 0.02);
+  const w = (r.beta || 0) * gUp[0] + (r.gamma || 0) * gUp[1] + (r.alpha || 0) * gUp[2];  // °/s attorno alla verticale
+  const rot = -w * 60 * (cfg.rotInv ? -1 : 1);                                              // °/min, dritta positivo
+  const a = 1 - Math.exp(-dt / cfg.rotTau);
+  st.rotRaw = st.rotRaw * (1 - a) + rot * a;
+  const af = 1 - Math.exp(-dt / 0.4); st.rotFast = (st.rotFast || 0) * (1 - af) + rot * af;   // veloce, per far girare la sagoma
+  st.gyroT = now;
+}
+function onOrient(e){
+  let h = null;
+  if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;
+  else if (e.absolute && e.alpha != null) h = (360 - e.alpha) % 360;
+  if (h == null) return;
+  if (st.comp == null) st.comp = h;
+  else { const d = ((h - st.comp + 540) % 360) - 180; st.comp = (st.comp + d * 0.2 + 360) % 360; }
+}
+async function startSensors(){
+  try {
+    if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission();
+    if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission();
+  } catch(e){}
+  window.addEventListener("devicemotion", onMotion);
+  window.addEventListener("deviceorientation", onOrient);
+  if (!("geolocation" in navigator)){ setGps("bad", "GPS non disponibile"); return; }
+  navigator.geolocation.watchPosition(onFix, err => setGps("bad", err.code === 1 ? "GPS negato" : "GPS errore"),
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  $("start").style.display = "none";
+  keepAwake();
+}
+function currentRot(){ return st.demo ? st.rot : cfg.rotSrc === "cog" ? st.rotCog : st.rotRaw - cfg.rotBias; }
+function currentHdg(){
+  const comp = st.comp != null && cfg.compOff != null ? (st.comp + cfg.compOff + 360) % 360 : null;
+  if (st.demo){ st.hdgSrcUsed = "HDG"; return st.hdg; }
+  if (cfg.hdgSrc === "compass" && comp != null){ st.hdgSrcUsed = "HDG bussola"; return comp; }
+  if (cfg.hdgSrc !== "cog" && comp != null && (st.sog == null || st.sog < 2)){ st.hdgSrcUsed = "HDG bussola"; return comp; }
+  if (st.cog != null && st.sog > 0.8){ st.hdgSrcUsed = "HDG = COG"; return st.cog; }
+  if (comp != null){ st.hdgSrcUsed = "HDG bussola"; return comp; }
+  if (st.comp != null){ st.hdgSrcUsed = "HDG non allin."; return st.comp; }
+  if (st.cog != null){ st.hdgSrcUsed = "HDG = COG"; return st.cog; }
+  if (st.lastHdg != null){ st.hdgSrcUsed = "HDG (ultima)"; return st.lastHdg; }
+  st.hdgSrcUsed = "HDG ?"; return 0;
+}
+
+/* ---------------- disegno ---------------- */
+let cur = null;   // posizione e prora attuali, usate anche dalle distanze
+let lastFrame = 0, lastSlow = 0, hdgF = null;
+function render(force){
+  const f = st.fix; if (!f) return;
+  const now = Date.now(), dtF = lastFrame ? Math.min((now - lastFrame) / 1000, 0.5) : 0; lastFrame = now;
+  const slow = force || now - lastSlow > 200; if (slow) lastSlow = now;
+  const rot = currentRot() || 0, hdgSrc = currentHdg(), sog = st.sog || 0;
+  // prora reattiva: gira subito con il giroscopio, e la fonte (COG/bussola) corregge la deriva in ~2 s
+  const gyroOk = !st.demo && st.gyroT && performance.now() - st.gyroT < 1000;
+  const rate = gyroOk ? (st.rotFast - cfg.rotBias) : rot;                       // °/min
+  if (hdgF == null) hdgF = hdgSrc;
+  else {
+    hdgF += rate / 60 * dtF;
+    const d = ((hdgSrc - hdgF + 540) % 360) - 180; hdgF += d * (1 - Math.exp(-dtF / 2));
+    hdgF = (hdgF + 360) % 360;
+  }
+  const hdg = hdgF, cog = st.cog != null ? st.cog : hdg;
+  // posizione stimata tra un fix e l'altro, sulla curva data da SOG, COG e ROT
+  let lat = f.lat, lon = f.lon;
+  const dtFix = Math.min((now - st.lastFixT) / 1000, 3);
+  if (sog > 0.3 && dtFix > 0){
+    const n = Math.ceil(dtFix / 0.25), h = dtFix / n; let c = cog;
+    for (let i = 0; i < n; i++){ c += rot / 60 * h; const m = sog / KN * h; [lat, lon] = offset(lat, lon, m * Math.sin(c * D2R), m * Math.cos(c * D2R)); }
+  }
+  if (st.corr){ const kc = Math.exp(-(now - st.corrT) / 400); lat += st.corr[0] * kc; lon += st.corr[1] * kc; }
+  st.disp = [lat, lon];
+  const pos = [lat, lon];
+  cur = { lat, lon, hdg };
+  if (!/\?|ultima/.test(st.hdgSrcUsed)) st.lastHdg = hdgSrc;
+  me.setLatLng(pos); accCircle.setLatLng([f.lat, f.lon]).setRadius(st.acc || 0);
+  if (st.trailDirty || force){ trailL.set(st.trail.map(p => [p.lat, p.lon])); st.trailDirty = false; }
+
+  // sagoma: in scala reale; con zoom molto lontano resta visibile (minimo ~34 px)
+  // sagoma in scala reale; se sullo schermo è più corta di ~24 px si usa il simbolo ECDIS a due cerchi
+  const mpp = map.getZoom ? 40075016 * Math.cos(lat * D2R) / Math.pow(2, map.getZoom() + 8) : 1;
+  const small = cfg.loa / mpp < 24;
+  shipL.set(small ? [] : hull(lat, lon, hdg));
+  osSym.forEach(m => { m.setLatLng(pos); if (small !== map.hasLayer(m)) small ? m.addTo(map) : map.removeLayer(m); });
+  osB.setStyle({ color: pal().own }); osD.setStyle({ color: pal().own });
+  // linea di prora: dalla prua (o dal simbolo) fino a circa 1/3 dello schermo
+  const hl = Math.max(400, cfg.loa * 1.5, mpp * 180);
+  headL.set(small ? [pos, shipPt(lat, lon, hdg, 0, hl)] : [shipPt(lat, lon, hdg, -cfg.off, cfg.bow), shipPt(lat, lon, hdg, -cfg.off, cfg.bow + hl)]);
+  const fr = frame();
+  for (const key in ptMk) ptMk[key].setLatLng(shipPt(lat, lon, hdg, fr[key][0], fr[key][1]));
+
+  // previsione: la nave avanza su COG/SOG e ruota con la ROT, per i minuti impostati
+  const T = Math.round(cfg.predM * 60);
+  const moving = sog > 0.3 || Math.abs(rot) >= 1, path = [pos], fut = [{ lat, lon, h: hdg }];
+  let pl = lat, po = lon, c = cog, h = hdg;
+  for (let t = 1; t <= T; t++){
+    c += rot / 60; h += rot / 60;
+    const m = sog / KN; [pl, po] = offset(pl, po, m * Math.sin(c * D2R), m * Math.cos(c * D2R));
+    path.push([pl, po]); fut.push({ lat: pl, lon: po, h });
+  }
+  if (moving){
+    // sagome abbastanza fitte da formare una fascia continua: passo ≤ 1/6 della lunghezza e ≤ 2° di rotazione
+    const step = Math.max(1, Math.min(30, Math.floor(Math.min(cfg.loa / 6 / Math.max(sog / KN, 0.01), 2 / Math.max(Math.abs(rot) / 60, 0.001)))));
+    const rings = [];
+    for (let t = 0; t <= T; t += step) rings.push([hull(fut[t].lat, fut[t].lon, fut[t].h)]);
+    if (T % step) rings.push([hull(fut[T].lat, fut[T].lon, fut[T].h)]);
+    swept.setLatLngs(rings.slice(0, 400));
+    predL.set(sog > 0.3 ? path : []);
+    endL.set(hull(fut[T].lat, fut[T].lon, fut[T].h));
+  } else { swept.setLatLngs([]); predL.set([]); endL.set([]); }
+
+  if (slow){ updateDist(); maybeLoadFeats(f.lat, f.lon); }
+  if (follow) motion(pos, cog, sog > 0.5 ? cog : hdg);
+
+  if (vrmPt){
+    const db = distBrg(pos, vrmPt);
+    vrmC.setLatLng(pos).setRadius(db.d); vrmC2.setLatLng(pos).setRadius(db.d).setStyle({ color: pal().vrm }); eblL.set([pos, vrmPt]);
+    $("vrm").style.display = "block";
+    $("vrm").innerHTML = `VRM <b>${Math.round(db.d)} m</b> · ${(db.d / 1852).toFixed(2)} nm<br>EBL <b>${db.b.toFixed(1)}°</b> · rlv ${((db.b - hdg + 360) % 360).toFixed(0)}°`;
+  }
+}
+
+// TM: carta ferma, la nave si muove; vicino al bordo la carta si risposta (nave indietro, spazio davanti)
+// RM: nave ferma in un punto dello schermo (spostato indietro rispetto alla rotta), la carta scorre
+function motion(pos, cog, dir){
+  if (!map.getSize || !map.latLngToContainerPoint){ map.panTo(pos, { animate: false }); return; }
+  const sz = map.getSize(), mpp = 40075016 * Math.cos(pos[0] * D2R) / Math.pow(2, map.getZoom() + 8);
+  const ahead = (back) => { const m = Math.min(sz.x, sz.y) * back * mpp; return offset(pos[0], pos[1], m * Math.sin(dir * D2R), m * Math.cos(dir * D2R)); };
+  if (cfg.motion === "RM"){ map.setView(ahead(0.25), map.getZoom(), { animate: false }); return; }
+  const pt = map.latLngToContainerPoint(pos), mx = sz.x * 0.15, my = sz.y * 0.15;
+  if (pt.x < mx || pt.x > sz.x - mx || pt.y < my || pt.y > sz.y - my) map.setView(ahead(0.3), map.getZoom(), { animate: false });
+}
+
+function fmtPos(v, isLat){
+  const a = Math.abs(v), d = Math.floor(a), m = (a - d) * 60;
+  return `${isLat ? d : String(d).padStart(3, "0")}°${m.toFixed(3)}′ ${isLat ? (v >= 0 ? "N" : "S") : (v >= 0 ? "E" : "W")}`;
+}
+function setGps(cls, txt){ const g = $("gps"); g.className = cls; g.textContent = txt; }
+function panel(){
+  const rot = currentRot(), hdg0 = currentHdg(), hdg = cur ? cur.hdg : hdg0;
+  const set = (id, v, u) => $(id).innerHTML = `${v}<small>${u}</small>`;
+  set("dSog", st.sog == null ? "—" : st.sog.toFixed(1), "kn");
+  $("kSog").textContent = st.sogSrc ? `SOG ${st.sogSrc}` : "SOG";
+  set("dCog", st.cog == null || (st.sog || 0) < 0.5 ? "—" : st.cog.toFixed(0).padStart(3, "0"), "°");
+  set("dHdg", hdg == null ? "—" : hdg.toFixed(0).padStart(3, "0"), "°");
+  $("kHdg").textContent = st.hdgSrcUsed || "HDG";
+  const rd = rot == null ? null : Math.abs(rot) < 1 ? 0 : rot;
+  set("dRot", rd == null ? "—" : (rd > 0 ? "+" : "") + rd.toFixed(0), "°/m");
+  const w = Math.min(Math.abs(rot || 0) / 60, 1) * 50;
+  $("rotFill").style.left = (rot || 0) >= 0 ? "50%" : (50 - w) + "%"; $("rotFill").style.width = w + "%";
+  if (!st.fix) return;
+  $("dLat").textContent = fmtPos(st.fix.lat, true); $("dLon").textContent = fmtPos(st.fix.lon, false);
+  const age = (Date.now() - st.lastFixT) / 1000;
+  if (st.demo) setGps("warn", "DEMO");
+  else if (age > 10) setGps("bad", `GPS fermo ${Math.round(age)} s`);
+  else if (st.acc > 50) setGps("bad", `±${Math.round(st.acc)} m · no GPS`);   // posizione da Wi-Fi/cella
+  else setGps(st.acc < 15 ? "ok" : "warn", `±${Math.round(st.acc)} m · ${st.fixTimes.length}/min`);
+}
+
+/* ---------------- distanze dai punti della sagoma ---------------- */
+const sel = new Set();
+let picking = false, target = null;
+const distP = {};
+for (const key of Object.keys(PTN)) distP[key] = { line: dual("line", 1.6, "dist"), lbl: label("") };
+const targetMk = L.circleMarker([0, 0], { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1, interactive: false });
+const ptMk = {};
+for (const key of Object.keys(PTN)){
+  ptMk[key] = L.circleMarker([0, 0], { radius: 6, weight: 1.5, color: "#000", fillColor: "#fff", fillOpacity: 1 });
+  ptMk[key].on("click", ev => { L.DomEvent.stop(ev); sel.has(key) ? sel.delete(key) : sel.add(key); picking = false; ptStyle(); distButtons(); render(true); });
+}
+function ptStyle(){
+  for (const key in ptMk) ptMk[key].setStyle(sel.has(key) ? { fillColor: pal().dist, color: "#fff", radius: 7, weight: 2 } : { fillColor: pal().pt, color: "#000", radius: 6, weight: 1.5 });
+}
+const REFN = { all: "Tutto", marks: "Segnalam.", quays: "Banchine" };
+function distButtons(){
+  $("bPick").classList.toggle("on", picking || !!target); $("bNear").classList.toggle("on", !picking && !target);
+  $("bPick").textContent = picking ? "Tocca la carta…" : "Scegli punto"; $("bRef").textContent = REFN[cfg.refMode];
+}
+$("bPick").onclick = () => { picking = !picking; distButtons(); render(true); };
+$("bNear").onclick = () => { picking = false; target = null; map.removeLayer(targetMk); distButtons(); render(true); };
+$("bRef").onclick = () => { cfg.refMode = { all: "marks", marks: "quays", quays: "all" }[cfg.refMode]; save(); distButtons(); render(true); };
+$("bDistX").onclick = () => { sel.clear(); picking = false; target = null; map.removeLayer(targetMk); ptStyle(); distButtons(); render(true); };
+
+// riferimento più vicino a p: segnalamenti (punti), moli/banchine/costa (segmenti), punti tuoi
+function nearestOn(p, maxD = Infinity){
+  const kx = Math.cos(p[0] * D2R) * 111320, ky = 111320, xy = q => [(q[1] - p[1]) * kx, (q[0] - p[0]) * ky];
+  let best = null;
+  for (const f of feats.concat(mine)){
+    if (!f.mine && ((f.line && cfg.refMode === "marks") || (!f.line && cfg.refMode === "quays"))) continue;
+    if (!f.line){ const [x, y] = xy(f.pts[0]), d = Math.hypot(x, y); if (!best || d < best.d) best = { d, q: f.pts[0], f }; continue; }
+    for (let i = 1; i < f.pts.length; i++){
+      const a = xy(f.pts[i - 1]), b = xy(f.pts[i]), dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / l2)) : 0;
+      const x = a[0] + t * dx, y = a[1] + t * dy, d = Math.hypot(x, y);
+      if (!best || d < best.d) best = { d, q: [p[0] + y / ky, p[1] + x / kx], f };
+    }
+  }
+  return best && best.d <= maxD ? best : null;
+}
+const fmtD = d => d < 1000 ? Math.round(d) + " m" : (d / 1852).toFixed(2) + " nm";
+function updateDist(){
+  const rows = [];
+  for (const key of Object.keys(PTN)){
+    const P = distP[key];
+    if (!sel.has(key) || !cur || picking){ P.line.set([]); if (map.hasLayer(P.lbl)) map.removeLayer(P.lbl); if (sel.has(key)) rows.push(`<div class="r"><span>${PTN[key]}</span></div>`); continue; }
+    const ll = ptMk[key].getLatLng(), p = [ll.lat, ll.lng];
+    let q = null, name = "";
+    if (target){ q = target.q; name = target.name; } else { const n = nearestOn(p, cfg.refMax); if (n){ q = n.q; name = n.f.name; } }
+    if (!q){ P.line.set([]); if (map.hasLayer(P.lbl)) map.removeLayer(P.lbl); rows.push(`<div class="r"><span>${PTN[key]} → nessun riferimento entro ${cfg.refMax} m</span></div>`); continue; }
+    const db = distBrg(p, q);
+    P.line.set([p, q]);
+    setLabel(P.lbl, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], fmtD(db.d));
+    rows.push(`<div class="r"><span>${PTN[key]} → ${esc(name)}</span><b>${fmtD(db.d)}</b></div>`);
+  }
+  $("dist").style.display = sel.size ? "block" : "none";
+  $("distRows").innerHTML = rows.join("");
+  $("distSt").textContent = picking ? "Tocca la carta nel punto da cui misurare." : target ? "Distanze dal punto scelto." : featStatus();
+}
+
+/* ---------------- riferimenti da OpenStreetMap / OpenSeaMap (Overpass), salvati per l'uso offline ---------------- */
+const SEAMARK = { buoy_lateral: "Boa laterale", buoy_cardinal: "Boa cardinale", buoy_special_purpose: "Boa speciale", buoy_safe_water: "Boa acque sicure",
+  buoy_isolated_danger: "Boa pericolo isolato", buoy_installation: "Boa", beacon_lateral: "Meda laterale", beacon_cardinal: "Meda cardinale",
+  beacon_special_purpose: "Meda speciale", beacon_isolated_danger: "Meda pericolo isolato", beacon_safe_water: "Meda acque sicure",
+  light_minor: "Fanale", light_major: "Faro", light: "Fanale", light_float: "Fanale galleggiante", light_vessel: "Battello faro",
+  landmark: "Punto cospicuo", mooring: "Ormeggio", rock: "Scoglio", wreck: "Relitto", obstruction: "Ostruzione", pile: "Palo" };
+const WAYS = { pier: "Molo", breakwater: "Diga", quay: "Banchina", groyne: "Pennello", coastline: "Costa/banchina", shoreline_construction: "Opera portuale" };
+let feats = [], featCenter = null, lastFeatTry = 0, featLoading = false, featErr = "";
+try { const c = JSON.parse(localStorage.getItem("pilotnav-feats") || "null"); if (c){ feats = c.feats; featCenter = c.center; } } catch(e){}
+function featStatus(){
+  if (featLoading) return "Scarico i riferimenti della carta…";
+  const n = feats.filter(f => !f.line).length, l = feats.length - n;
+  if (!feats.length) return featErr ? `Riferimenti non scaricati (${featErr}): riprovo tra un minuto.` : "Riferimenti non ancora scaricati: serve la rete.";
+  return `${n} segnalamenti, ${l} tratti di molo/banchina, ${mine.length} punti tuoi.`;
+}
+function featNote(){ $("featNote").textContent = featStatus(); drawRefs(); }
+// con ◎ acceso si vedono, sottili, i riferimenti scaricati: così sai da cosa vengono misurate le distanze
+const refLayer = L.layerGroup();
+function drawRefs(){
+  refLayer.clearLayers();
+  const lines = feats.filter(f => f.line).map(f => f.pts);
+  if (lines.length) L.polyline(lines, { color: "#fff", weight: 1, opacity: .75, dashArray: "2 4", interactive: false }).addTo(refLayer);
+  feats.filter(f => !f.line).forEach(f => L.circleMarker(f.pts[0], { radius: 3, color: "#000", weight: 1, fillColor: "#fff", fillOpacity: .9, interactive: false }).addTo(refLayer));
+}
+function parseOverpass(j){
+  const out = [], seen = new Set();
+  const line = (name, geom) => {
+    if (!geom || geom.length < 2) return;
+    const pts = geom.filter(g => g && g.lat != null).map(g => [+g.lat.toFixed(6), +g.lon.toFixed(6)]);
+    const key = pts[0] + "|" + pts[pts.length - 1] + "|" + pts.length; if (seen.has(key)) return; seen.add(key);
+    out.push({ name, line: true, pts });
+  };
+  for (const el of j.elements || []){
+    const t = el.tags || {}, ty = t["seamark:type"];
+    if (SEAMARK[ty]){
+      // ormeggi: solo bitte, colonnine e briccole; le boe d'ormeggio in mezzo al bacino non sono un riferimento utile
+      if (ty === "mooring" && !/bollard|post|dolphin|pile/.test(t["seamark:mooring:category"] || "")) continue;
+      let ll = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : null;
+      if (!ll && el.geometry && el.geometry.length){ const g = el.geometry; ll = [g.reduce((s, x) => s + x.lat, 0) / g.length, g.reduce((s, x) => s + x.lon, 0) / g.length]; }
+      if (ll) out.push({ name: t["seamark:name"] || t.name || (ty === "mooring" ? "Bitta" : SEAMARK[ty]), pts: [ll] });
+      continue;
+    }
+    const water = t.natural === "water" || t.waterway === "dock" || t.harbour === "basin";
+    const kind = water ? "edge" : t.man_made || (t.natural === "coastline" ? "coastline" : ty);
+    const lab = kind === "edge" ? "Banchina" : (WAYS[kind] || "Molo/banchina");
+    const name = t.name && !water ? `${lab} ${t.name}` : lab;
+    if (el.type === "way") line(name, el.geometry);
+    else if (el.type === "relation") for (const m of el.members || []) if (m.type === "way") line(name, m.geometry);
+  }
+  return out;
+}
+async function maybeLoadFeats(lat, lon, force){
+  if (featLoading || (!force && Date.now() - lastFeatTry < 60000)) return;
+  if (!force && featCenter && distBrg(featCenter, [lat, lon]).d < 2500) return;
+  featLoading = true; lastFeatTry = Date.now(); featErr = ""; featNote();
+  const a = `(around:5000,${lat.toFixed(5)},${lon.toFixed(5)})`;
+  const q = `[out:json][timeout:25];(nwr["seamark:type"]${a};way["man_made"~"^(pier|breakwater|quay|groyne|dyke)$"]${a};way["natural"="coastline"]${a};` +
+            `nwr["natural"="water"]["water"~"^(harbour|basin|dock|lock|marina)$"]${a};way["waterway"="dock"]${a};nwr["harbour"="basin"]${a};);out geom;`;
+  const urls = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+  for (const url of urls){
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const r = await fetch(url + "?data=" + encodeURIComponent(q), { signal: ctl.signal });
+      clearTimeout(to);
+      if (!r.ok){ featErr = "server " + r.status; continue; }
+      const nf = parseOverpass(await r.json());
+      feats = nf; featCenter = [lat, lon];
+      try { localStorage.setItem("pilotnav-feats", JSON.stringify({ center: featCenter, feats })); } catch(e){}
+      featErr = ""; break;
+    } catch(e){ clearTimeout(to); featErr = e.name === "AbortError" ? "tempo scaduto" : "nessuna rete"; }
+  }
+  featLoading = false; featNote();
+}
+
+/* ---------------- punti tuoi: pressione lunga sulla carta ---------------- */
+let mine = [];
+try { mine = JSON.parse(localStorage.getItem("pilotnav-mine") || "[]").map(m => Object.assign(m, { mine: true })); } catch(e){}
+const mineLayer = L.layerGroup();
+function saveMine(){ try { localStorage.setItem("pilotnav-mine", JSON.stringify(mine)); } catch(e){} drawMine(); featNote(); }
+function drawMine(){
+  mineLayer.clearLayers();
+  mine.forEach((m, i) => {
+    const mk = L.circleMarker(m.pts[0], { radius: 6, color: "#fff", weight: 1.5, fillColor: "#d500f9", fillOpacity: 1 }).addTo(mineLayer);
+    L.marker(m.pts[0], { interactive: false, icon: L.divIcon({ className: "lbl g", html: `<span style="transform:translate(10px,-50%)">${esc(m.name)}</span>`, iconSize: null }) }).addTo(mineLayer);
+    mk.on("click", ev => {
+      L.DomEvent.stop(ev);
+      if (sel.size){ target = { q: m.pts[0], name: m.name }; picking = false; targetMk.setLatLng(m.pts[0]).addTo(map); distButtons(); render(true); }
+      else if (confirm(`Eliminare il punto "${m.name}"?`)){ mine.splice(i, 1); saveMine(); }
+    });
+  });
+}
+map.on("contextmenu", e => {
+  if (!cfg.showPts) return;                     // i punti si aggiungono solo con ◎ attivo
+  const n = prompt("Nome del punto (es. Testata molo 25):");
+  if (n && n.trim()){ mine.push({ name: n.trim().slice(0, 40), pts: [[e.latlng.lat, e.latlng.lng]], mine: true }); saveMine(); }
+});
+drawMine();
+
+/* ---------------- comandi ---------------- */
+function applyLook(){
+  document.body.classList.toggle("night", cfg.night);
+  $("bNight").classList.toggle("on", cfg.night);
+  $("bLayer").textContent = cfg.sat ? "CARTA" : "SAT";
+  duals.forEach(d => d.paint()); ptStyle(); swept.setStyle({ fillColor: pal().pred });
+}
+$("bFollow").onclick = e => { follow = !follow; e.currentTarget.classList.toggle("on", follow); if (follow && cur) map.setView([cur.lat, cur.lon], map.getZoom(), { animate: false }); render(true); };
+map.on("dragstart", () => { follow = false; $("bFollow").classList.remove("on"); });
+$("bLayer").onclick = () => { cfg.sat = !cfg.sat; save(); map.removeLayer(cfg.sat ? osm : sat); (cfg.sat ? sat : osm).addTo(map); sea.bringToFront(); applyLook(); };
+$("bNight").onclick = () => { cfg.night = !cfg.night; save(); applyLook(); };
+// ◎: mostra/nasconde i pallini della sagoma e i punti salvati (con le relative distanze)
+function applyPts(){
+  $("bPts").classList.toggle("on", cfg.showPts);
+  const layers = [refLayer, ...Object.values(ptMk), mineLayer];
+  if (cfg.showPts) layers.forEach(l => { if (!map.hasLayer(l)) l.addTo(map); });
+  else {
+    layers.forEach(l => map.removeLayer(l));
+    sel.clear(); picking = false; target = null; map.removeLayer(targetMk); ptStyle(); distButtons();
+  }
+  render(true);
+}
+function applyMot(){ $("bMot").textContent = cfg.motion; $("bMot").classList.toggle("on", cfg.motion === "RM"); }
+$("bMot").onclick = () => { cfg.motion = cfg.motion === "TM" ? "RM" : "TM"; save(); applyMot(); follow = true; $("bFollow").classList.add("on"); if (cur) map.setView([cur.lat, cur.lon], map.getZoom(), { animate: false }); };
+$("bPts").onclick = () => { cfg.showPts = !cfg.showPts; save(); applyPts(); };
+map.on("click", e => {
+  if (picking){ target = { q: [e.latlng.lat, e.latlng.lng], name: "punto scelto" }; picking = false; targetMk.setLatLng(target.q).addTo(map); distButtons(); render(true); return; }
+  if (vrmPt){ vrmPt = null; [vrmC, vrmC2].forEach(l => map.removeLayer(l)); eblL.set([]); $("vrm").style.display = "none"; return; }
+  vrmPt = [e.latlng.lat, e.latlng.lng]; vrmC.addTo(map); vrmC2.addTo(map); render(true);
+});
+
+function sternNote(){ const s = (+$("cLoa").value || 0) - (+$("cBow").value || 0); $("sternNote").textContent = `Distanza da poppa: ${s.toFixed(1)} m`; }
+function offNote(){ $("offNote").textContent = cfg.compOff == null ? "Scrivi la prora della girobussola e premi Allinea: la correzione della bussola dell'iPhone resta salvata finché il telefono non si sposta."
+  : `Correzione bussola attuale: ${cfg.compOff >= 0 ? "+" : ""}${cfg.compOff.toFixed(1)}°. Rifai l'allineamento se sposti il telefono o cambi nave.`; }
+$("bSet").onclick = () => {
+  $("cLoa").value = cfg.loa; $("cBeam").value = cfg.beam; $("cBow").value = cfg.bow; $("cOff").value = cfg.off;
+  $("cPredM").value = cfg.predM; $("cRefMax").value = cfg.refMax;
+  $("cHdgSrc").value = cfg.hdgSrc; $("cRotSrc").value = cfg.rotSrc; $("cRotInv").checked = cfg.rotInv; $("cRotTau").value = cfg.rotTau;
+  $("cTrail").value = cfg.trail; sternNote(); offNote(); featNote();
+  $("set").style.display = "flex";
+};
+$("cLoa").oninput = sternNote; $("cBow").oninput = sternNote;
+$("bAlign").onclick = () => {
+  const g = parseFloat($("cGyro").value);
+  if (isNaN(g) || st.comp == null){ $("offNote").textContent = st.comp == null ? "Bussola dell'iPhone non disponibile: avvia i sensori." : "Inserisci la prora (0–359)."; return; }
+  cfg.compOff = ((g - st.comp + 540) % 360) - 180; save(); offNote(); $("cGyro").value = "";
+};
+$("bZero").onclick = () => { cfg.rotBias = st.rotRaw; save(); $("bZero").textContent = "ROT azzerata ✓"; setTimeout(() => $("bZero").textContent = "Azzera ROT (nave in rotta)", 1500); };
+$("bClose").onclick = () => {
+  cfg.loa = Math.max(5, +$("cLoa").value || cfg.loa); cfg.beam = Math.max(2, +$("cBeam").value || cfg.beam);
+  cfg.bow = Math.min(cfg.loa, Math.max(0, +$("cBow").value || 0)); cfg.off = +$("cOff").value || 0;
+  const pm = parseFloat(String($("cPredM").value).replace(",", ".")); if (pm > 0) cfg.predM = Math.min(15, pm);
+  cfg.refMax = +$("cRefMax").value || 500;
+  cfg.hdgSrc = $("cHdgSrc").value; cfg.rotSrc = $("cRotSrc").value; cfg.rotInv = $("cRotInv").checked; cfg.rotTau = +$("cRotTau").value;
+  cfg.trail = +$("cTrail").value;
+  save(); $("set").style.display = "none"; hdgF = null; render(true);
+};
+$("bStart").onclick = startSensors;
+$("bFeat").onclick = () => { if (st.fix) maybeLoadFeats(st.fix.lat, st.fix.lon, true); else $("featNote").textContent = "Serve la posizione GPS."; };
+$("bDelMine").onclick = () => { if (mine.length && confirm(`Eliminare tutti i ${mine.length} punti salvati?`)){ mine = []; saveMine(); } };
+
+/* ---------------- demo: accostata all'ingresso di Civitavecchia ---------------- */
+$("bDemo").onclick = () => {
+  st.demo = true; $("start").style.display = "none";
+  let lat = 42.0855, lon = 11.7700, c = 35, sog = 7, t0 = Date.now();
+  st.hdg = c; st.rot = 0;
+  setInterval(() => {
+    const t = (Date.now() - t0) / 1000;
+    st.rot = t < 20 ? 0 : t < 80 ? 18 : t < 110 ? -8 : 0;
+    sog = Math.max(3, 7 - t / 40);
+    c = (c + st.rot / 60 + 360) % 360;
+    [lat, lon] = offset(lat, lon, sog / KN * Math.sin(c * D2R), sog / KN * Math.cos(c * D2R));
+    onFix({ coords: { latitude: lat, longitude: lon, accuracy: 3, speed: sog / KN, heading: c }, timestamp: Date.now() });
+    st.hdg = (c - 1.5 + 360) % 360;
+    if (t > 160){ t0 = Date.now(); lat = 42.0855; lon = 11.7700; c = 35; st.trail = []; }
+  }, 1000);
+  map.setZoom(15.5);
+};
+
+/* ---------------- schermo acceso, cache offline, avvio ---------------- */
+let wl = null;
+async function keepAwake(){ try { if ("wakeLock" in navigator && !wl){ wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => wl = null); } } catch(e){} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+applyLook(); distButtons(); applyPts(); applyMot();
+// disegno a ~30 fotogrammi al secondo, pannello dati 4 volte al secondo
+let lastDraw = 0;
+function loop(t){ if (t - lastDraw >= 32){ lastDraw = t; render(); } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+setInterval(panel, 250);
+}
+</script>
+</body>
+</html>

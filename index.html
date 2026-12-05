@@ -335,7 +335,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.21</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.22</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1084,7 +1084,7 @@ function updateDist(){
   const rows = [];
   for (const key of Object.keys(PTN)){
     const P = distP[key];
-    if (!sel.has(key) || !cur || picking){ P.line.set([]); if (map.hasLayer(P.lbl)) map.removeLayer(P.lbl); if (sel.has(key)) rows.push(`<div class="r"><span>${PTN[key]}</span></div>`); continue; }
+    if (!sel.has(key) || !cur || picking){ P.line.set([]); if (map.hasLayer(P.lbl)) map.removeLayer(P.lbl); continue; }
     const ll = ptMk[key].getLatLng(), p = [ll.lat, ll.lng];
     let q = null, name = "";
     if (target){ q = target.q; name = target.name; } else { const n = nearestOn(p, cfg.refMax, key); if (n){ q = n.q; name = n.f.name; } }
@@ -1092,11 +1092,12 @@ function updateDist(){
     const db = distBrg(p, q);
     P.line.set([p, q]);
     setLabel(P.lbl, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], fmtD(db.d));
-    rows.push(`<div class="r"><span>${PTN[key]} → ${esc(name)}</span><b>${fmtD(db.d)}</b></div>`);
+    // la misura si legge già sulla carta, accanto alla linea: nel riquadro non si ripete
   }
   $("dist").style.display = sel.size ? "block" : "none";
   $("distRows").innerHTML = rows.join("");
-  $("distSt").textContent = picking ? "Tocca la carta nel punto da cui misurare." : target ? "Distanze dal punto scelto." : featStatus();
+  const msg = picking ? "Tocca la carta nel punto da cui misurare." : !feats.length && !mine.length ? featStatus() : "";
+  $("distSt").textContent = msg; $("distSt").style.display = msg ? "" : "none";
 }
 
 /* ---------------- riferimenti da OpenStreetMap / OpenSeaMap (Overpass), salvati per l'uso offline ---------------- */

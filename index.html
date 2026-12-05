@@ -55,6 +55,15 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 #dist .r b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #dist .st{font-size:12px;color:var(--muted);padding-top:3px}
 .lbl{background:none;border:0}
+#aisBox{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;z-index:1000}
+#aisBox .box{background:var(--panel);width:100%;height:80vh;display:flex;flex-direction:column;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;border-top:1px solid var(--line)}
+#aisBox .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:17px}
+#aisBox .hd button{background:var(--accent);color:#000;border:0;border-radius:8px;height:38px;padding:0 14px;font-weight:700}
+#aisQ{background:var(--line);color:var(--text);border:0;border-radius:8px;padding:10px;font-size:16px;width:100%}
+#aisRows{overflow:auto;flex:1;margin-top:6px}
+.ar{padding:10px 4px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.ar b{font-size:16px}.ar span{font-size:12px;color:var(--muted)}
+.ar.on{background:var(--line);border-left:3px solid var(--accent);padding-left:8px}
 #trace{position:absolute;left:8px;right:64px;bottom:28px;z-index:600;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:none;font-size:14px}
 #trace .row{display:flex;gap:6px;margin-top:6px}
 #trace .row button{flex:1;background:var(--line);color:var(--text);border:0;border-radius:8px;height:40px;font-size:14px;font-weight:700}
@@ -81,6 +90,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <div id="map"></div>
   <div class="ctl">
     <button id="bFollow" class="on">⌖</button>
+    <button id="bAis">AIS</button>
     <button id="bMot">TM</button>
     <button id="bPts">◎</button>
     <button id="bTrace" style="display:none">✎</button>
@@ -99,6 +109,13 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
     <button id="bDemo" class="sec">Demo (senza sensori)</button>
   </div>
 </div>
+
+<div id="aisBox"><div class="box">
+  <div class="hd"><b>Nave pilotata</b><button id="aisClose">Chiudi</button></div>
+  <input id="aisQ" type="search" placeholder="Cerca nome o MMSI" autocomplete="off">
+  <div class="note" id="aisSt"></div>
+  <div id="aisRows"></div>
+</div></div>
 
 <div id="set"><div class="box">
   <h3>Nave</h3>
@@ -139,10 +156,15 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <div class="note" id="featNote"></div>
   <div class="bar"><button id="bFeat">Riscarica riferimenti</button><button id="bDelMine">Elimina punti miei</button></div>
 
+  <h3>AIS della stazione</h3>
+  <label>Indirizzo ponte <input id="cAisUrl" type="url" inputmode="url" autocomplete="off" style="width:200px" placeholder="https://….ts.net"></label>
+  <label>Chiave (se usata) <input id="cAisKey" type="text" autocomplete="off" style="width:130px"></label>
+  <div class="note">L'indirizzo HTTPS che Tailscale dà al ponte sul PC della Dashboard piloti. Poi con il pulsante AIS scegli la nave che piloti.</div>
+
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.5</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.6</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -224,10 +246,11 @@ function shipPt(lat, lon, hdg, x, y){
   return offset(lat, lon, x * Math.cos(h) + y * Math.sin(h), -x * Math.sin(h) + y * Math.cos(h));
 }
 const PTN = { PR: "Prua", MD: "Mascone dr.", MS: "Mascone sin.", GD: "Giardinetto dr.", GS: "Giardinetto sin.", PP: "Poppa" };
-function frame(){
-  const B = cfg.beam, yb = cfg.bow, ys = cfg.bow - cfg.loa, xo = -cfg.off, tp = Math.min(cfg.loa * 0.15, B * 1.6);
+function frame(d = D()){
+  const B = d.beam, yb = d.bow, ys = d.bow - d.loa, xo = -d.off, tp = Math.min(d.loa * 0.15, B * 1.6);
   return { PR: [xo, yb], MD: [xo + B / 2, yb - tp], GD: [xo + B / 2, ys], PP: [xo, ys], GS: [xo - B / 2, ys], MS: [xo - B / 2, yb - tp] };
 }
+function hullOf(lat, lon, hdg, d){ const f = frame(d); return ["PR", "MD", "GD", "PP", "GS", "MS"].map(n => shipPt(lat, lon, hdg, f[n][0], f[n][1])); }
 function hull(lat, lon, hdg, k = 1){
   const f = frame();
   return ["PR", "MD", "GD", "PP", "GS", "MS"].map(n => shipPt(lat, lon, hdg, f[n][0] * k, f[n][1] * k));
@@ -235,6 +258,7 @@ function hull(lat, lon, hdg, k = 1){
 
 /* ---------------- GPS (interno o Garmin GLO 2) ---------------- */
 function onFix(p){
+  if (aisLive()) return;                      // posizione dalla nave via AIS
   const c = p.coords, t = p.timestamp || Date.now();
   const fix = { lat: c.latitude, lon: c.longitude, t, acc: c.accuracy || 99 };
   st.acc = c.accuracy;
@@ -351,10 +375,20 @@ async function startSensors(){
   $("start").style.display = "none";
   keepAwake();
 }
-function currentRot(){ return st.demo ? st.rot : cfg.rotSrc === "cog" ? st.rotCog : st.rotRaw - cfg.rotBias; }
+function currentRot(){
+  if (st.demo) return st.rot;
+  const a = aisLive() ? aisSel() : null;
+  if (a && a.rot != null) return a.rot;      // ROT del sensore di bordo, se la nave lo trasmette
+  return cfg.rotSrc === "cog" ? st.rotCog : st.rotRaw - cfg.rotBias;
+}
 function currentHdg(){
   const comp = st.comp != null && cfg.compOff != null ? (st.comp + cfg.compOff + 360) % 360 : null;
   if (st.demo){ st.hdgSrcUsed = "HDG"; return st.hdg; }
+  const a = aisLive() ? aisSel() : null;
+  if (a && a.hdg != null){                   // prora vera dalla girobussola di bordo, portata avanti con la ROT fino a ora
+    st.hdgSrcUsed = "HDG AIS";
+    return (a.hdg + (currentRot() || 0) / 60 * Math.min((Date.now() - a.t) / 1000, 20) + 360) % 360;
+  }
   if (cfg.hdgSrc === "compass" && comp != null){ st.hdgSrcUsed = "HDG bussola"; return comp; }
   if (cfg.hdgSrc !== "cog" && comp != null && (st.sog == null || st.sog < 2)){ st.hdgSrcUsed = "HDG bussola"; return comp; }
   if (st.cog != null && st.sog > 0.8){ st.hdgSrcUsed = "HDG = COG"; return st.cog; }
@@ -364,6 +398,164 @@ function currentHdg(){
   if (st.lastHdg != null){ st.hdgSrcUsed = "HDG (ultima)"; return st.lastHdg; }
   st.hdgSrcUsed = "HDG ?"; return 0;
 }
+
+/* ---------------- AIS della stazione piloti (dal ponte) ----------------
+   Il ponte manda le frasi NMEA (!AIVDM). Qui si decodificano, si tiene l'elenco delle navi
+   e, se scegli la nave che piloti, prora, SOG, COG, ROT, dimensioni e posizione dell'antenna
+   vengono dall'AIS. Se l'AIS di quella nave tace per più di 30 s si torna al GPS dell'iPhone. */
+const SIX = "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_ !\"#$%&'()*+,-./0123456789:;<=>?";
+function aBits(p, fill){
+  const b = [];
+  for (const ch of p){ let v = ch.charCodeAt(0) - 48; if (v > 40) v -= 8; for (let k = 5; k >= 0; k--) b.push((v >> k) & 1); }
+  if (fill) b.length = Math.max(0, b.length - fill);
+  return b;
+}
+const aU = (b, s, n) => { let v = 0; for (let i = s; i < s + n; i++) v = v * 2 + (b[i] || 0); return v; };
+const aS = (b, s, n) => { const v = aU(b, s, n); return b[s] ? v - Math.pow(2, n) : v; };
+const aT = (b, s, n) => { let t = ""; for (let i = s; i + 6 <= s + n && i + 6 <= b.length; i += 6) t += SIX[aU(b, i, 6)]; return t.replace(/@.*$/, "").trim(); };
+function aDecode(b){
+  const type = aU(b, 0, 6), m = { type, mmsi: aU(b, 8, 30) };
+  const pos = (lo, la) => { const lon = aS(b, lo, 28) / 600000, lat = aS(b, la, 27) / 600000; if (Math.abs(lon) <= 180 && Math.abs(lat) <= 90){ m.lat = lat; m.lon = lon; } };
+  if (type >= 1 && type <= 3){
+    m.status = aU(b, 38, 4);
+    const r = aS(b, 42, 8);                                 // ROT: -128 = non disponibile, ±127 = indicatore assente
+    if (r > -127 && r < 127) m.rot = Math.sign(r) * Math.pow(r / 4.733, 2); else m.rot = null;
+    const sog = aU(b, 50, 10); if (sog !== 1023) m.sog = sog / 10;
+    pos(61, 89);
+    const cog = aU(b, 116, 12); if (cog < 3600) m.cog = cog / 10;
+    const h = aU(b, 128, 9); m.hdg = h < 360 ? h : null;
+  } else if (type === 18 || type === 19){
+    const sog = aU(b, 46, 10); if (sog !== 1023) m.sog = sog / 10;
+    pos(57, 85);
+    const cog = aU(b, 112, 12); if (cog < 3600) m.cog = cog / 10;
+    const h = aU(b, 124, 9); m.hdg = h < 360 ? h : null; m.rot = null; m.classB = true;
+    if (type === 19){ m.name = aT(b, 143, 120); m.A = aU(b, 271, 9); m.B = aU(b, 280, 9); m.C = aU(b, 289, 6); m.Dd = aU(b, 295, 6); }
+  } else if (type === 5){
+    m.callsign = aT(b, 70, 42); m.name = aT(b, 112, 120); m.shiptype = aU(b, 232, 8);
+    m.A = aU(b, 240, 9); m.B = aU(b, 249, 9); m.C = aU(b, 258, 6); m.Dd = aU(b, 264, 6);
+    const d = aU(b, 294, 8); if (d) m.draught = d / 10;
+    m.dest = aT(b, 302, 120);
+  } else if (type === 24){
+    if (aU(b, 38, 2) === 0) m.name = aT(b, 40, 120);
+    else { m.shiptype = aU(b, 40, 8); m.callsign = aT(b, 90, 42); m.A = aU(b, 132, 9); m.B = aU(b, 141, 9); m.C = aU(b, 150, 6); m.Dd = aU(b, 156, 6); }
+    m.classB = true;
+  }
+  return m;
+}
+const ships = new Map(), aisFrag = {};
+function aisLine(raw, now, snap){
+  const l = raw.trim(), star = l.lastIndexOf("*");
+  if (star > 0){ let cs = 0; for (let i = 1; i < star; i++) cs ^= l.charCodeAt(i); if (cs !== parseInt(l.slice(star + 1, star + 3), 16)) return; }
+  const f = l.split("*")[0].split(",");
+  if (!/^!..VD[MO]$/.test(f[0])) return;
+  const total = +f[1], num = +f[2];
+  let payload = f[5], fill = +f[6] || 0;
+  if (total > 1){
+    const key = f[3] + "|" + f[4];
+    if (num === 1) aisFrag[key] = { p: [], t: now };
+    const fr = aisFrag[key]; if (!fr) return;
+    fr.p[num - 1] = payload; if (num < total) return;
+    delete aisFrag[key]; if (fr.p.filter(Boolean).length !== total) return;
+    payload = fr.p.join("");
+  }
+  const m = aDecode(aBits(payload, fill));
+  if (!m.mmsi || ![1, 2, 3, 5, 18, 19, 24].includes(m.type)) return;
+  let s = ships.get(m.mmsi); if (!s){ s = { mmsi: m.mmsi }; ships.set(m.mmsi, s); }
+  if (m.lat !== undefined){
+    // nell'istantanea iniziale l'età della posizione non è nota: la si considera vecchia finché non ne arriva una nuova
+    Object.assign(s, { lat: m.lat, lon: m.lon, sog: m.sog, cog: m.cog, hdg: m.hdg, rot: m.rot, status: m.status, t: snap ? now - 120000 : now });
+  }
+  for (const k of ["name", "callsign", "shiptype", "A", "B", "C", "Dd", "draught", "dest", "classB"]) if (m[k] !== undefined && m[k] !== "") s[k] = m[k];
+}
+let aisSeq = 0, aisOk = false, aisLast = 0, aisErr = "", aisBusy = false, aisFedT = 0;
+async function aisPoll(){
+  if (!cfg.aisUrl || aisBusy) return;
+  aisBusy = true;
+  try {
+    const u = cfg.aisUrl.trim().replace(/\/+$/, "") + "/data?since=" + aisSeq + (cfg.aisKey ? "&k=" + encodeURIComponent(cfg.aisKey) : "");
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(u, { cache: "no-store", signal: ctl.signal }); clearTimeout(to);
+    if (!r.ok){ aisOk = false; aisErr = r.status === 403 ? "chiave errata" : "errore " + r.status; return; }
+    const j = await r.json(), now = Date.now(), snap = aisSeq === 0 || j.seq < aisSeq;
+    for (const l of j.lines || []) aisLine(l, now, snap);
+    aisSeq = j.seq || 0; aisOk = true; aisLast = now; aisErr = "";
+    aisFeed();
+    if ($("aisBox").style.display === "flex") aisList();
+  } catch(e){ aisOk = false; aisErr = "ponte non raggiungibile"; }
+  finally { aisBusy = false; }
+}
+setInterval(aisPoll, 1000);
+const aisSel = () => cfg.aisSel ? ships.get(cfg.aisSel) : null;
+function aisLive(){ const s = aisSel(); return !!(s && s.lat !== undefined && Date.now() - s.t < 30000 && !st.demo); }
+function aisDims(s){ return s && s.A + s.B > 0 && s.C + s.Dd > 0 ? { loa: s.A + s.B, beam: s.C + s.Dd, bow: s.A, off: s.C - (s.C + s.Dd) / 2 } : null; }
+// dimensioni e punto di riferimento della sagoma: dall'AIS (antenna GPS di bordo) o dai dati inseriti a mano (tua posizione)
+function D(){ const d = aisLive() ? aisDims(aisSel()) : null; return d || { loa: cfg.loa, beam: cfg.beam, bow: cfg.bow, off: cfg.off }; }
+// ogni nuova posizione AIS della nave scelta diventa il "fix" (al posto del GPS dell'iPhone)
+function aisFeed(){
+  const s = aisSel(); if (!s || !aisLive() || s.t <= aisFedT) return;
+  aisFedT = s.t;
+  const fix = { lat: s.lat, lon: s.lon, t: s.t, acc: 10 };
+  st.fixTimes.push(Date.now()); while (st.fixTimes.length && Date.now() - st.fixTimes[0] > 60000) st.fixTimes.shift();
+  st.trail.push(fix);
+  if (s.sog != null) st.sog = s.sog;
+  if (s.cog != null && s.sog > 0.3) st.cog = s.cog;
+  st.sogSrc = "AIS"; st.acc = 10;
+  if (st.disp){ const e = distBrg([fix.lat, fix.lon], st.disp).d; st.corr = e < 60 ? [st.disp[0] - fix.lat, st.disp[1] - fix.lon] : null; st.corrT = Date.now(); }
+  st.fix = fix; st.lastFixT = Date.now(); st.trailDirty = true;
+  const lim = fix.t - cfg.trail * 60000; while (st.trail.length && st.trail[0].t < lim) st.trail.shift();
+}
+
+// elenco delle navi
+const TIPO = t => !t ? "" : t >= 70 && t < 80 ? "cargo" : t >= 80 && t < 90 ? "cisterna" : t >= 60 && t < 70 ? "passeggeri" : t === 52 ? "rimorchiatore" : t === 50 ? "pilotina" : t === 30 ? "pesca" : t === 37 ? "diporto" : t === 36 ? "vela" : "";
+function aisList(){
+  const ref = st.fix ? [st.fix.lat, st.fix.lon] : (map.getCenter ? [map.getCenter().lat, map.getCenter().lng] : null);
+  const q = $("aisQ").value.trim().toUpperCase(), now = Date.now();
+  const rows = [...ships.values()].filter(s => s.lat !== undefined && (s.name || q === "") && (!q || (s.name || "").includes(q) || String(s.mmsi).includes(q)))
+    .map(s => ({ s, d: ref ? distBrg(ref, [s.lat, s.lon]).d : 0 })).sort((a, b) => a.d - b.d).slice(0, 60);
+  const sel = cfg.aisSel;
+  $("aisRows").innerHTML = `<div class="ar${!sel ? " on" : ""}" data-m="0"><b>Nave manuale (senza AIS)</b><span>dati da ⚙︎</span></div>` + rows.map(({ s, d }) => {
+    const dm = aisDims(s), age = Math.round((now - s.t) / 1000);
+    return `<div class="ar${s.mmsi === sel ? " on" : ""}" data-m="${s.mmsi}"><b>${esc(s.name || "MMSI " + s.mmsi)}</b>` +
+      `<span>${dm ? dm.loa + "×" + dm.beam + " m · " : ""}${s.sog != null ? s.sog.toFixed(1) + " kn · " : ""}${d < 1852 ? Math.round(d) + " m" : (d / 1852).toFixed(1) + " nm"}${TIPO(s.shiptype) ? " · " + TIPO(s.shiptype) : ""}${age > 60 ? " · " + Math.round(age / 60) + "′ fa" : ""}</span></div>`;
+  }).join("");
+  $("aisSt").textContent = !cfg.aisUrl ? "Imposta l'indirizzo del ponte AIS in ⚙︎." : aisOk ? `Ponte collegato · ${ships.size} navi · aggiornato ${Math.round((now - aisLast) / 1000)} s fa` : `Ponte: ${aisErr || "in collegamento…"}`;
+}
+$("aisRows").onclick = e => {
+  const r = e.target.closest(".ar"); if (!r) return;
+  const m = +r.dataset.m; cfg.aisSel = m || null; aisFedT = 0; save();
+  st.trail = []; st.disp = null; st.corr = null; hdgF = null;
+  $("aisBox").style.display = "none"; aisFeed(); applyAisBtn(); render(true);
+};
+$("aisQ").oninput = aisList;
+$("bAis").onclick = () => { $("aisBox").style.display = "flex"; aisList(); };
+$("aisClose").onclick = () => { $("aisBox").style.display = "none"; };
+function applyAisBtn(){ $("bAis").classList.toggle("on", aisLive()); $("bAis").textContent = cfg.aisSel ? (aisLive() ? "AIS" : "AIS?") : "AIS"; }
+setInterval(applyAisBtn, 1000);
+
+// le altre navi sulla carta: sagome in scala dove l'AIS dà le dimensioni, altrimenti un triangolo
+const others = L.layerGroup().addTo(map);
+function drawOthers(){
+  others.clearLayers();
+  if (!cfg.aisUrl || !map.getZoom) return;
+  const z = map.getZoom(), now = Date.now(), ref = st.fix ? [st.fix.lat, st.fix.lon] : null;
+  for (const s of ships.values()){
+    if (s.lat === undefined || s.mmsi === cfg.aisSel || now - s.t > 600000) continue;
+    if (ref && distBrg(ref, [s.lat, s.lon]).d > 12000) continue;
+    const h = s.hdg != null ? s.hdg : s.cog != null ? s.cog : 0, dm = aisDims(s), stale = now - s.t > 180000;
+    const col = stale ? "#90a4ae" : "#40c4ff";
+    if (dm && z >= 13){
+      L.polygon(hullOf(s.lat, s.lon, h, dm), { color: "#000", weight: 3, opacity: .3, fill: false, interactive: false }).addTo(others);
+      L.polygon(hullOf(s.lat, s.lon, h, dm), { color: col, weight: 1.3, fillColor: col, fillOpacity: .15, interactive: false }).addTo(others);
+    } else {
+      const k = Math.pow(2, 15 - z) * 40;
+      L.polygon([shipPt(s.lat, s.lon, h, 0, k), shipPt(s.lat, s.lon, h, k * .45, -k * .6), shipPt(s.lat, s.lon, h, -k * .45, -k * .6)],
+        { color: col, weight: 1.3, fillColor: col, fillOpacity: .3, interactive: false }).addTo(others);
+    }
+    if (s.sog > 0.5 && s.cog != null){ const m = s.sog / KN * 120; L.polyline([[s.lat, s.lon], offset(s.lat, s.lon, m * Math.sin(s.cog * D2R), m * Math.cos(s.cog * D2R))], { color: col, weight: 1, opacity: .8, interactive: false }).addTo(others); }
+    if (z >= 15 && s.name) L.marker([s.lat, s.lon], { interactive: false, icon: L.divIcon({ className: "lbl g", html: `<span style="transform:translate(8px,-50%);opacity:.85">${esc(s.name)}</span>`, iconSize: null }) }).addTo(others);
+  }
+}
+setInterval(drawOthers, 2000);
 
 /* ---------------- disegno ---------------- */
 let cur = null;   // posizione e prora attuali, usate anche dalle distanze
@@ -385,7 +577,7 @@ function render(force){
   const hdg = hdgF, cog = st.cog != null ? st.cog : hdg;
   // posizione stimata tra un fix e l'altro, sulla curva data da SOG, COG e ROT
   let lat = f.lat, lon = f.lon;
-  const dtFix = Math.min((now - st.lastFixT) / 1000, 3);
+  const dtFix = Math.min((now - st.lastFixT) / 1000, aisLive() ? 15 : 3);
   if (sog > 0.3 && dtFix > 0){
     const n = Math.ceil(dtFix / 0.25), h = dtFix / n; let c = cog;
     for (let i = 0; i < n; i++){ c += rot / 60 * h; const m = sog / KN * h; [lat, lon] = offset(lat, lon, m * Math.sin(c * D2R), m * Math.cos(c * D2R)); }
@@ -401,13 +593,13 @@ function render(force){
   // sagoma: in scala reale; con zoom molto lontano resta visibile (minimo ~34 px)
   // sagoma in scala reale; se sullo schermo è più corta di ~24 px si usa il simbolo ECDIS a due cerchi
   const mpp = map.getZoom ? 40075016 * Math.cos(lat * D2R) / Math.pow(2, map.getZoom() + 8) : 1;
-  const small = cfg.loa / mpp < 24;
+  const dd = D(), small = dd.loa / mpp < 24;
   shipL.set(small ? [] : hull(lat, lon, hdg));
   osSym.forEach(m => { m.setLatLng(pos); if (small !== map.hasLayer(m)) small ? m.addTo(map) : map.removeLayer(m); });
   osB.setStyle({ color: pal().own }); osD.setStyle({ color: pal().own });
   // linea di prora: dalla prua (o dal simbolo) fino a circa 1/3 dello schermo
-  const hl = Math.max(400, cfg.loa * 1.5, mpp * 180);
-  headL.set(small ? [pos, shipPt(lat, lon, hdg, 0, hl)] : [shipPt(lat, lon, hdg, -cfg.off, cfg.bow), shipPt(lat, lon, hdg, -cfg.off, cfg.bow + hl)]);
+  const hl = Math.max(400, dd.loa * 1.5, mpp * 180);
+  headL.set(small ? [pos, shipPt(lat, lon, hdg, 0, hl)] : [shipPt(lat, lon, hdg, -dd.off, dd.bow), shipPt(lat, lon, hdg, -dd.off, dd.bow + hl)]);
   const fr = frame();
   for (const key in ptMk) ptMk[key].setLatLng(shipPt(lat, lon, hdg, fr[key][0], fr[key][1]));
 
@@ -422,7 +614,7 @@ function render(force){
   }
   if (moving){
     // sagome abbastanza fitte da formare una fascia continua: passo ≤ 1/6 della lunghezza e ≤ 2° di rotazione
-    const step = Math.max(1, Math.min(30, Math.floor(Math.min(cfg.loa / 6 / Math.max(sog / KN, 0.01), 2 / Math.max(Math.abs(rot) / 60, 0.001)))));
+    const step = Math.max(1, Math.min(30, Math.floor(Math.min(D().loa / 6 / Math.max(sog / KN, 0.01), 2 / Math.max(Math.abs(rot) / 60, 0.001)))));
     const rings = [];
     for (let t = 0; t <= T; t += step) rings.push([hull(fut[t].lat, fut[t].lon, fut[t].h)]);
     if (T % step) rings.push([hull(fut[T].lat, fut[T].lon, fut[T].h)]);
@@ -473,7 +665,10 @@ function panel(){
   if (!st.fix) return;
   $("dLat").textContent = fmtPos(st.fix.lat, true); $("dLon").textContent = fmtPos(st.fix.lon, false);
   const age = (Date.now() - st.lastFixT) / 1000;
+  const sa = aisSel();
   if (st.demo) setGps("warn", "DEMO");
+  else if (sa && aisLive()){ const ag = Math.round((Date.now() - sa.t) / 1000); setGps(ag <= 12 ? "ok" : "warn", `${sa.name || sa.mmsi} · AIS ${ag} s`); }
+  else if (sa) setGps("bad", "AIS perso → GPS");
   else if (age > 10) setGps("bad", `GPS fermo ${Math.round(age)} s`);
   else if (st.acc > 50) setGps("bad", `±${Math.round(st.acc)} m · no GPS`);   // posizione da Wi-Fi/cella
   else setGps(st.acc < 15 ? "ok" : "warn", `±${Math.round(st.acc)} m · ${st.fixTimes.length}/min`);
@@ -718,7 +913,7 @@ $("bSet").onclick = () => {
   $("cLoa").value = cfg.loa; $("cBeam").value = cfg.beam; $("cBow").value = cfg.bow; $("cOff").value = cfg.off;
   $("cPredM").value = cfg.predM; $("cRefMax").value = cfg.refMax;
   $("cHdgSrc").value = cfg.hdgSrc; $("cRotSrc").value = cfg.rotSrc; $("cRotInv").checked = cfg.rotInv; $("cRotTau").value = cfg.rotTau; $("cRotAuto").checked = cfg.rotAuto; $("cRotDead").value = cfg.rotDead; biasNote();
-  $("cTrail").value = cfg.trail; sternNote(); offNote(); featNote();
+  $("cTrail").value = cfg.trail; $("cAisUrl").value = cfg.aisUrl || ""; $("cAisKey").value = cfg.aisKey || ""; sternNote(); offNote(); featNote();
   $("set").style.display = "flex";
 };
 $("cLoa").oninput = sternNote; $("cBow").oninput = sternNote;
@@ -738,6 +933,7 @@ $("bClose").onclick = () => {
   cfg.refMax = +$("cRefMax").value || 500;
   cfg.hdgSrc = $("cHdgSrc").value; cfg.rotSrc = $("cRotSrc").value; cfg.rotInv = $("cRotInv").checked; cfg.rotTau = +$("cRotTau").value; cfg.rotAuto = $("cRotAuto").checked; cfg.rotDead = +$("cRotDead").value;
   cfg.trail = +$("cTrail").value;
+  const nu = $("cAisUrl").value.trim(); if (nu !== (cfg.aisUrl || "")){ aisSeq = 0; ships.clear(); } cfg.aisUrl = nu; cfg.aisKey = $("cAisKey").value.trim();
   save(); $("set").style.display = "none"; hdgF = null; render(true);
 };
 $("bStart").onclick = startSensors;

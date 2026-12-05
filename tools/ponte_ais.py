@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""
+Pilot Nav - ponte AIS della stazione piloti (Python 3, solo libreria standard).
+Stesso funzionamento di ponte-ais.ps1, per PC Linux (es. mini PC Debian della Dashboard piloti).
+
+Legge in SOLA LETTURA il flusso NMEA dell'AIS (ABSC, 192.168.0.101:8058) e lo rende disponibile
+all'app Pilot Nav su http://127.0.0.1:8766. Tailscale ("tailscale serve --bg 8766") lo pubblica in HTTPS
+sulla rete privata. La Dashboard piloti (porta 8765) non viene toccata.
+
+Messo nella cartella della Dashboard piloti, usa come chiave lo stesso codice di accesso.txt:
+nell'app Pilot Nav, in Impostazioni -> AIS della stazione, scrivi quel codice nel campo "Chiave".
+
+  /       pagina di stato
+  /data   {"seq": n, "ships": k, "lines": [frasi NMEA]}   ?since=0 istantanea, ?since=n solo le nuove
+"""
+import argparse, json, os, re, socket, sys, threading, time
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+LINE_RE = re.compile(r'^!..VD[MO],(\d),(\d),(\d*),([^,]*),([^,]*),')
+lock = threading.Lock()
+state = {"seq": 0, "buf": [], "pos": {}, "stat": {}, "pending": {}, "total": 0, "last": 0.0,
+         "connected": False, "started": time.time()}
+
+
+def head(p):
+    if len(p) < 7:
+        return None
+    bits = 0
+    for ch in p[:7]:
+        c = ord(ch) - 48
+        if c > 40:
+            c -= 8
+        bits = (bits << 6) | c
+    return {"type": (bits >> 36) & 63, "mmsi": (bits >> 4) & 0x3FFFFFFF, "part": (bits >> 2) & 3}
+
+
+def save_cache(h, group):
+    if not h or h["mmsi"] <= 0:
+        return
+    now, t, m = time.time(), h["type"], h["mmsi"]
+    if t in (1, 2, 3, 18, 27, 19):
+        state["pos"][m] = (now, group)
+    if t in (5, 19, 21):
+        state["stat"][f"{m}-{t}-0"] = (now, group)
+    if t == 24:
+        state["stat"][f"{m}-24-{h['part']}"] = (now, group)
+
+
+def add_lines(group):
+    for l in group:
+        state["seq"] += 1
+        state["buf"].append((state["seq"], l))
+    if len(state["buf"]) > 4000:
+        del state["buf"][:1000]
+
+
+def process(line):
+    line = line.strip()
+    m = LINE_RE.match(line)
+    if not m:
+        return
+    with lock:
+        state["total"] += 1
+        state["last"] = time.time()
+        tot, num, sid, ch, pl = int(m[1]), int(m[2]), m[3], m[4], m[5]
+        if tot == 1:
+            save_cache(head(pl), [line]); add_lines([line]); return
+        key = f"{sid}|{ch}"
+        pend = state["pending"]
+        if num == 1:
+            pend[key] = {"t": time.time(), "l": [line], "p": pl}
+        elif key in pend:
+            pend[key]["l"].append(line)
+        if num == tot and key in pend:
+            g = pend.pop(key)
+            if len(g["l"]) == tot:
+                save_cache(head(g["p"]), g["l"]); add_lines(g["l"])
+
+
+def feed_loop(host, port):
+    while True:
+        try:
+            with socket.create_connection((host, port), timeout=5) as s:
+                s.settimeout(60)
+                state["connected"] = True
+                print(f"collegato al flusso AIS {host}:{port}", flush=True)
+                buf = b""
+                while True:
+                    data = s.recv(16384)
+                    if not data:
+                        raise ConnectionError("chiuso")
+                    buf += data
+                    while b"\n" in buf:
+                        l, buf = buf.split(b"\n", 1)
+                        process(l.decode("ascii", "ignore"))
+        except Exception as e:
+            state["connected"] = False
+            print(f"flusso AIS non disponibile ({e}), riprovo tra 5 s", flush=True)
+            time.sleep(5)
+
+
+def snapshot():
+    now, out = time.time(), []
+    for k in list(state["stat"]):
+        t, g = state["stat"][k]
+        if now - t > 3600: del state["stat"][k]; continue
+        out += g
+    for k in list(state["pos"]):
+        t, g = state["pos"][k]
+        if now - t > 600: del state["pos"][k]; continue
+        out += g
+    return out
+
+
+class H(BaseHTTPRequestHandler):
+    token = ""
+
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, ctype, body):
+        b = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_OPTIONS(self):
+        self.send(200, "text/plain", "")
+
+    def do_GET(self):
+        u = urlparse(self.path); q = parse_qs(u.query)
+        if self.token and q.get("k", [""])[0] != self.token and u.path != "/":
+            return self.send(403, "text/plain", "chiave errata")
+        if u.path == "/data":
+            since = int(q.get("since", ["0"])[0] or 0)
+            with lock:
+                first = state["buf"][0][0] if state["buf"] else 0
+                if since <= 0 or since < first - 1 or since > state["seq"]:
+                    lines = snapshot()
+                else:
+                    lines = [l for s, l in state["buf"] if s > since]
+                body = json.dumps({"seq": state["seq"], "ships": len(state["pos"]), "lines": lines})
+            return self.send(200, "application/json", body)
+        if u.path == "/":
+            age = "mai" if not state["last"] else f"{time.time() - state['last']:.0f} s fa"
+            conn = "collegato" if state["connected"] else "NON collegato"
+            html = (f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+                    f"<title>Ponte AIS</title><body style='font:16px sans-serif;padding:16px'><h2>Ponte AIS Pilot Nav</h2>"
+                    f"<p>Flusso AIS: <b>{conn}</b></p><p>Ultimo dato: <b>{age}</b></p>"
+                    f"<p>Frasi ricevute: <b>{state['total']}</b> &middot; navi con posizione: <b>{len(state['pos'])}</b></p></body>")
+            return self.send(200, "text/html; charset=utf-8", html)
+        self.send(404, "text/plain", "non trovato")
+
+
+QUI = Path(__file__).resolve().parent
+
+
+def codice_dashboard():
+    f = QUI / "accesso.txt"
+    try:
+        for r in f.read_text(encoding="utf-8").splitlines():
+            if r.strip().lower().startswith("codice="):
+                return r.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+def main():
+    if sys.stdout is None:                      # avviato con pythonw (senza finestra): messaggi su file
+        sys.stdout = sys.stderr = open(QUI / "ponte_ais.log", "a", encoding="utf-8", buffering=1)
+    ap = argparse.ArgumentParser(description="Ponte AIS per Pilot Nav")
+    ap.add_argument("--feed-host", default="192.168.0.101")
+    ap.add_argument("--feed-port", type=int, default=8058)
+    ap.add_argument("--port", type=int, default=8766)
+    ap.add_argument("--token", default="")
+    a = ap.parse_args()
+    H.token = a.token or codice_dashboard()
+    print(time.strftime("%d/%m %H:%M"), "chiave:", "codice della dashboard" if H.token else "nessuna", flush=True)
+    threading.Thread(target=feed_loop, args=(a.feed_host, a.feed_port), daemon=True).start()
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
+    print(f"Ponte AIS attivo: http://127.0.0.1:{a.port}/", flush=True)
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

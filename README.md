@@ -107,3 +107,7 @@ Il ponte salva tutto quello che riceve nella cartella `registro_ais` (un file al
 Se una manovra non torna, manda il file di quel giorno: si può riprodurre messaggio per messaggio.
 L'app scarta le posizioni doppie (la stessa frase da più stazioni base), quelle arrivate in ritardo e i salti impossibili:
 il conteggio si vede nella finestra AIS, accanto allo stato del ponte.
+
+## 9. Pivot point e tendenza della ROT
+- **Pivot point (PP)**: il punto dell'asse della nave che in quel momento non si sposta di lato. Compare sulla carta (cerchio magenta "PP") e nel pannello ⇔ con la distanza da prua, quando la nave accosta (ROT ≥ 3 °/min) e avanza (≥ 0,5 kn). Si calcola da ROT, prora e COG: con l'AIS segue i loro aggiornamenti.
+- **Tendenza ROT**: accanto alla ROT ▲ vuol dire che l'accostata sta aumentando, ▼ che sta calando. Con "Previsione con tendenza ROT" (⚙︎) il binario non usa una ROT fissa ma quella verso cui sta andando l'accostata.

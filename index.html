@@ -123,6 +123,11 @@ body.drw #map{right:calc(min(44vw,250px) + 58px)}
 body.night .lbl.v span{background:rgba(0,0,0,.8);color:#d06060}
 .lbl.g span{font-size:12px;padding:1px 5px}
 #dist .row{display:flex;gap:6px;margin-top:6px}
+.ppm i{position:absolute;width:16px;height:16px;left:-8px;top:-8px;border:3px solid #e6007e;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #000;box-sizing:border-box}
+.ppm i:after{content:"";position:absolute;left:4px;top:4px;width:5px;height:5px;border-radius:50%;background:#e6007e}
+.ppm b{position:absolute;left:11px;top:-9px;font:800 12px -apple-system,sans-serif;color:#e6007e;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap}
+#dwSvg .pp{fill:#fff;stroke:#e6007e;stroke-width:4}
+#dwSvg .ppt{fill:#e6007e;font:800 12px -apple-system,sans-serif;text-anchor:start;paint-order:stroke;stroke:#000;stroke-width:2.5px}
 #dist .row button{flex:1;background:var(--line);color:var(--text);border:0;border-radius:8px;height:38px;font-size:13px;font-weight:700}
 #dist .row button.on{background:var(--accent);color:#000}
 
@@ -261,6 +266,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
         <text class="lbl2" x="100" y="12">PRUA</text><text class="lbl2" x="100" y="298">POPPA</text>
         <path id="awB" class="arw"/><text id="atB" class="val" x="100" y="112"></text>
         <path id="awS" class="arw"/><text id="atS" class="val" x="100" y="266"></text>
+        <g id="ppG" style="display:none"><line x1="64" x2="136" id="ppLn" stroke="#e6007e" stroke-width="2" stroke-dasharray="4 3"/><circle id="ppC" class="pp" cx="100" r="7"/><text id="ppT" class="ppt" x="140">PP</text></g>
       </svg>
     </div>
   </div>
@@ -294,6 +300,9 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
 
   <h3>Previsione</h3>
   <label>Previsione (minuti) <input id="cPredM" type="number" inputmode="decimal" step="0.5" min="0.5" max="15"></label>
+  <label>Previsione con tendenza ROT <input id="cRotTrend" type="checkbox" style="width:auto"></label>
+  <label>Pivot point sulla carta <input id="cPivot" type="checkbox" style="width:auto"></label>
+  <div class="note">Con la tendenza, se l'accostata sta aumentando o calando il binario curva di conseguenza (come la nave reale), non a ROT fissa. Il pivot point è il punto della nave che in quel momento non si sposta di lato.</div>
   <div class="note">La fascia ("binario") mostra lo spazio che la nave occuperà da ora fino a quel tempo, con la sagoma disegnata alla fine.</div>
 
   <h3>Manovra</h3>
@@ -335,7 +344,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.22</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.23</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -389,7 +398,7 @@ const predL = dual("line", 1.3, "pred", { opacity: .95 });
 const endL = dual("polygon", 1.8, "pred", { fill: false });
 const headL = dual("line", 1.1, "own");
 const latG = dual("line", 2.4, "stb"), latR = dual("line", 2.4, "prt");
-let lblVB = null, lblVS = null;                 // valori delle velocità accanto alle frecce (creati dopo label())   // frecce trasversali: verde verso dritta, rossa verso sinistra
+let ppMk = null, lblVB = null, lblVS = null;                 // valori delle velocità accanto alle frecce (creati dopo label())   // frecce trasversali: verde verso dritta, rossa verso sinistra
 const shipL = dual("polygon", 1.6, "own", { fill: true, fillOpacity: .9, fillKey: "ownFill" });
 // simbolo standard ECDIS della nave propria (due cerchi concentrici), quando la sagoma in scala è troppo piccola
 const osA = L.circleMarker([0, 0], { radius: 10, color: "#000", weight: 4, opacity: .4, fill: false, interactive: false });
@@ -857,7 +866,14 @@ function render(force){
     const u = sog * Math.cos(beta * D2R) / KN, vA = sog * Math.sin(beta * D2R) / KN;   // m/s; trasversale + = verso dritta
     const w = rot * D2R / 60;                                                     // rad/s, + = accosta a dritta
     const vB = vA + w * dd.bow, vS = vA - w * (dd.loa - dd.bow);
-    st.conn = { u, vB, vS };
+    // pivot point: punto dell'asse longitudinale con velocità trasversale nulla (x = -vA/ω), misurato da prua
+    let pp = null;
+    if (Math.abs(rot) >= 3 && sog >= 0.5){ const fromBow = dd.bow + vA / w; if (fromBow > -0.3 * dd.loa && fromBow < 1.3 * dd.loa) pp = fromBow; }
+    st.ppS = pp == null ? null : st.ppS == null ? pp : st.ppS + (pp - st.ppS) * (1 - Math.exp(-dtF / 2));
+    st.conn = { u, vB, vS, pp: st.ppS };
+    if (!ppMk) ppMk = L.marker([0, 0], { interactive: false, icon: L.divIcon({ className: "ppm", html: "<i></i><b>PP</b>", iconSize: null }) });
+    if (st.ppS != null && !small && cfg.pivot !== false){ ppMk.setLatLng(shipPt(lat, lon, hdg, -dd.off, dd.bow - st.ppS)); if (!map.hasLayer(ppMk)) ppMk.addTo(map); }
+    else if (map.hasLayer(ppMk)) map.removeLayer(ppMk);
     const arrow = (p, v) => {
       if (small || Math.abs(v) < 0.03) return [];
       const sg = Math.sign(v), len = mpp * 30, hs = mpp * 9;          // lunghezza fissa: solo la direzione
@@ -878,16 +894,33 @@ function render(force){
 
   // previsione: la nave avanza su COG/SOG e ruota con la ROT, per i minuti impostati
   const T = Math.round(cfg.predM * 60);
-  const moving = sog > 0.3 || Math.abs(rot) >= 1, path = [pos], fut = [{ lat, lon, h: hdg }];
+  // tendenza della ROT: pendenza (°/min al secondo) delle ultime ~20 s, per una previsione che curva come la nave
+  if (slow){
+    st.rotHist = (st.rotHist || []).filter(x => now - x.t < 20000); st.rotHist.push({ t: now, r: rot0 });
+    const H = st.rotHist, n = H.length;
+    let acc = 0;
+    if (n >= 8 && H[n - 1].t - H[0].t >= 8000){
+      let sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (const x of H){ const tx = (x.t - H[0].t) / 1000; sx += tx; sy += x.r; sxx += tx * tx; sxy += tx * x.r; }
+      const den = n * sxx - sx * sx; if (den > 0) acc = (n * sxy - sx * sy) / den;
+    }
+    acc = Math.max(-1.5, Math.min(1.5, acc));
+    st.rotAcc = Math.abs(acc) < 0.05 ? 0 : acc;           // sotto 3 °/min al minuto: ROT stabile
+  }
+  const tau = 30, useTr = cfg.rotTrend !== false && st.rotAcc;
+  const rotT = useTr ? Math.max(-90, Math.min(90, rot + st.rotAcc * tau)) : rot;   // ROT verso cui tende l'accostata
+  const moving = sog > 0.3 || Math.abs(rot) >= 1 || Math.abs(rotT) >= 1, path = [pos], fut = [{ lat, lon, h: hdg }];
   let pl = lat, po = lon, c = cog, h = hdg;
   for (let t = 1; t <= T; t++){
-    c += rot / 60; h += rot / 60;
+    const rt = useTr ? rotT + (rot - rotT) * Math.exp(-(t - 0.5) / tau) : rot;
+    c += rt / 60; h += rt / 60;
     const m = sog / KN; [pl, po] = offset(pl, po, m * Math.sin(c * D2R), m * Math.cos(c * D2R));
     path.push([pl, po]); fut.push({ lat: pl, lon: po, h });
   }
   if (moving){
     // sagome abbastanza fitte da formare una fascia continua: passo ≤ 1/6 della lunghezza e ≤ 2° di rotazione
-    const step = Math.max(1, Math.min(30, Math.floor(Math.min(D().loa / 6 / Math.max(sog / KN, 0.01), 2 / Math.max(Math.abs(rot) / 60, 0.001)))));
+    const rMax = Math.max(Math.abs(rot), Math.abs(rotT));
+    const step = Math.max(1, Math.min(30, Math.floor(Math.min(D().loa / 6 / Math.max(sog / KN, 0.01), 2 / Math.max(rMax / 60, 0.001)))));
     const rings = [];
     for (let t = 0; t <= T; t += step) rings.push([hull(fut[t].lat, fut[t].lon, fut[t].h)]);
     if (T % step) rings.push([hull(fut[T].lat, fut[T].lon, fut[T].h)]);
@@ -931,13 +964,19 @@ function applyDrw(){
 }
 window.addEventListener("resize", () => setTimeout(() => { if (map.invalidateSize) map.invalidateSize(); }, 300));
 $("bDrw").onclick = () => { cfg.drw = !cfg.drw; save(); applyDrw(); };
+// tendenza accanto alla ROT: ▲ l'accostata sta aumentando, ▼ sta calando (la nave si sta fermando o contro-accosta)
+function trendArrow(){
+  const a = st.rotAcc || 0; if (Math.abs(a) < 0.05) return "";
+  const r = currentRot() || 0, ref = Math.abs(r) >= (cfg.rotDead || 1) ? Math.sign(r) : Math.sign(a);
+  return a * ref > 0 ? " ▲" : " ▼";
+}
 function drawerUpdate(){
   if (!cfg.drw) return;
   const ms = cfg.spdUnit === "ms", k = ms ? 1 : KN, dec = ms ? 2 : 1, c = st.conn;
   const hdg = cur ? cur.hdg : null, rot = currentRot();
   $("dwH").textContent = hdg == null ? "—" : hdg.toFixed(1) + "°";
   $("dwHk").textContent = st.hdgSrcUsed || "HDG";
-  $("dwR").textContent = rot == null ? "—" : (Math.abs(rot) < cfg.rotDead ? "0" : (rot > 0 ? "+" : "") + rot.toFixed(1));
+  $("dwR").textContent = rot == null ? "—" : (Math.abs(rot) < cfg.rotDead ? "0" : (rot > 0 ? "+" : "") + rot.toFixed(1)) + trendArrow();
   $("dwC").textContent = st.cog == null || (st.sog || 0) < 0.5 ? "—" : st.cog.toFixed(1) + "°";
   $("dwS").textContent = st.sog == null ? "—" : st.sog.toFixed(1);
   // fonte del dato e posizione (la barra in alto è nascosta quando il pannello è aperto)
@@ -955,6 +994,12 @@ function drawerUpdate(){
   };
   horiz("awB", "atB", 84, c ? c.vB : 0);
   horiz("awS", "atS", 238, c ? c.vS : 0);
+  // pivot point sulla sagoma del pannello (prua y=18, poppa y=282)
+  if (c && c.pp != null){
+    const y = Math.max(14, Math.min(286, 18 + c.pp / D().loa * 264));
+    $("ppG").style.display = ""; $("ppC").setAttribute("cy", y); $("ppLn").setAttribute("y1", y); $("ppLn").setAttribute("y2", y);
+    $("ppT").setAttribute("y", y + 4); $("ppT").textContent = `PP ${Math.round(Math.max(0, c.pp))} m`;
+  } else $("ppG").style.display = "none";
   // velocità avanti/indietro: riquadro grande separato dalla sagoma
   const u = c ? c.u * k : null, small2 = u == null || Math.abs(u) < (ms ? 0.01 : 0.05);
   $("dwLk").textContent = (small2 || u > 0 ? "AVANTI " : "INDIETRO ") + (ms ? "m/s" : "kn");
@@ -980,7 +1025,7 @@ function panel(){
   set("dHdg", hdg == null ? "—" : hdg.toFixed(0).padStart(3, "0"), "°");
   $("kHdg").textContent = st.hdgSrcUsed || "HDG";
   const rd = rot == null ? null : Math.abs(rot) < cfg.rotDead ? 0 : rot;
-  set("dRot", rd == null ? "—" : (rd > 0 ? "+" : "") + rd.toFixed(0), "°/m");
+  set("dRot", rd == null ? "—" : (rd > 0 ? "+" : "") + rd.toFixed(0), "°/m" + trendArrow());
   const w = Math.min(Math.abs(rot || 0) / 60, 1) * 50;
   $("rotFill").style.left = (rot || 0) >= 0 ? "50%" : (50 - w) + "%"; $("rotFill").style.width = w + "%";
   if (!st.fix) return;
@@ -1292,7 +1337,7 @@ function offNote(){ $("offNote").textContent = cfg.compOff == null ? "Scrivi la 
   : `Correzione bussola attuale: ${cfg.compOff >= 0 ? "+" : ""}${cfg.compOff.toFixed(1)}°. Rifai l'allineamento se sposti il telefono o cambi nave.`; }
 $("bSet").onclick = () => {
   $("cLoa").value = cfg.loa; $("cBeam").value = cfg.beam; $("cBow").value = cfg.bow; $("cOff").value = cfg.off;
-  $("cPredM").value = cfg.predM; $("cRefMax").value = cfg.refMax;
+  $("cPredM").value = cfg.predM; $("cRotTrend").checked = cfg.rotTrend !== false; $("cPivot").checked = cfg.pivot !== false; $("cRefMax").value = cfg.refMax;
   $("cHdgSrc").value = cfg.hdgSrc; $("cRotSrc").value = cfg.rotSrc; $("cRotInv").checked = cfg.rotInv; $("cRotTau").value = cfg.rotTau; $("cRotAuto").checked = cfg.rotAuto; $("cRotDead").value = cfg.rotDead; biasNote(); $("cConn").checked = cfg.showConn; $("cUnit").value = cfg.spdUnit;
   $("cTrail").value = cfg.trail; $("cAisUrl").value = cfg.aisUrl || ""; $("cAisKey").value = cfg.aisKey || ""; sternNote(); offNote(); featNote();
   openSheet("set");
@@ -1311,6 +1356,7 @@ $("bClose").onclick = () => {
   cfg.loa = Math.max(5, +$("cLoa").value || cfg.loa); cfg.beam = Math.max(2, +$("cBeam").value || cfg.beam);
   cfg.bow = Math.min(cfg.loa, Math.max(0, +$("cBow").value || 0)); cfg.off = +$("cOff").value || 0;
   const pm = parseFloat(String($("cPredM").value).replace(",", ".")); if (pm > 0) cfg.predM = Math.min(15, pm);
+  cfg.rotTrend = $("cRotTrend").checked; cfg.pivot = $("cPivot").checked;
   cfg.refMax = +$("cRefMax").value || 500;
   cfg.hdgSrc = $("cHdgSrc").value; cfg.rotSrc = $("cRotSrc").value; cfg.rotInv = $("cRotInv").checked; cfg.rotTau = +$("cRotTau").value; cfg.rotAuto = $("cRotAuto").checked; cfg.rotDead = +$("cRotDead").value; cfg.showConn = $("cConn").checked; cfg.spdUnit = $("cUnit").value;
   cfg.trail = +$("cTrail").value;
@@ -1396,7 +1442,7 @@ $("bDemo").onclick = () => {
     c = (c + st.rot / 60 + 360) % 360;
     [lat, lon] = offset(lat, lon, sog / KN * Math.sin(c * D2R), sog / KN * Math.cos(c * D2R));
     onFix({ coords: { latitude: lat, longitude: lon, accuracy: 3, speed: sog / KN, heading: c }, timestamp: Date.now() });
-    st.hdg = (c - 1.5 + 360) % 360;
+    st.hdg = (c + st.rot * 0.15 + 360) % 360;              // in accostata la prora sta all'interno della rotta (come una nave vera)
     if (t > 160){ t0 = Date.now(); lat = 42.0855; lon = 11.7700; c = 35; st.trail = []; }
   }, 1000);
   map.setZoom(15.5);

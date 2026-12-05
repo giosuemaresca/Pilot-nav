@@ -69,3 +69,30 @@ I riferimenti si scaricano da soli da OpenStreetMap/OpenSeaMap in un raggio di 5
 - La carta OpenSeaMap **non è una carta ufficiale**.
 - La carta è sempre con il nord in alto.
 - È un ausilio personale, non sostituisce gli strumenti di bordo.
+
+
+## 8. AIS della stazione piloti (pulsante AIS)
+Con il ponte acceso sul PC della Dashboard piloti, l'app riceve l'AIS della stazione base del porto (AISNET, 192.168.0.101 porta 8058, in sola lettura).
+Tocca **AIS**, cerca o scegli dall'elenco la nave che piloti (le più vicine in alto, con dimensioni e velocità) e la sagoma si aggancia a quella nave:
+- **posizione** dell'antenna GPS di bordo, **prora vera** (girobussola), **SOG, COG, ROT** dall'AIS; tra un messaggio e l'altro la nave avanza stimata e la prora gira con il giroscopio dell'iPhone;
+- **dimensioni e posizione dell'antenna** (A, B, C, D) dall'AIS: non serve inserire niente;
+- in alto vedi nome della nave ed età del dato (es. "MOBY · AIS 3 s");
+- se l'AIS di quella nave tace per più di 30 s l'app torna da sola al GPS dell'iPhone ("AIS perso → GPS") e ai dati inseriti a mano;
+- **Nave manuale (senza AIS)**, in cima all'elenco, per le navi senza AIS.
+Le altre navi compaiono in azzurro, in scala quando l'AIS dà le dimensioni, con il vettore di 2 minuti e il nome da vicino.
+
+### Installare il ponte (una volta sola, sul PC della Dashboard piloti)
+1. Apri **PowerShell**, vai nella cartella della dashboard (quella con `dashboard_meteo.py` e `accesso.txt`) e scarica i due file:
+   ```
+   cd "PERCORSO DELLA CARTELLA DELLA DASHBOARD"
+   irm https://raw.githubusercontent.com/giosuemaresca/pilot-nav/main/tools/ponte_ais.py -OutFile ponte_ais.py
+   irm https://raw.githubusercontent.com/giosuemaresca/pilot-nav/main/tools/avvio_ponte.vbs -OutFile avvio_ponte.vbs
+   ```
+2. Fai doppio clic su **avvio_ponte.vbs** e apri nel browser del PC **http://127.0.0.1:8766**: deve dire "Flusso AIS: collegato".
+3. Avvio automatico: **Win + R**, scrivi `shell:startup`, Invio, e mettici un collegamento ad `avvio_ponte.vbs`.
+4. HTTPS con Tailscale: nel Prompt dei comandi scrivi `tailscale serve --bg 8766`. La prima volta Tailscale mostra un link per attivare i certificati HTTPS: aprilo, attiva, e ripeti il comando. Poi `tailscale serve status` mostra l'indirizzo, tipo **https://nome-pc.tailXXXX.ts.net**. La Dashboard piloti non cambia: resta sul suo indirizzo di sempre.
+5. Nell'app: ⚙︎ → **AIS della stazione**: incolla l'indirizzo https nel campo **Indirizzo ponte** e scrivi nel campo **Chiave** lo stesso codice di accesso della dashboard.
+Sull'iPhone Tailscale deve essere acceso, come per la dashboard.
+
+Il ponte usa la porta 8766 (la 8765 resta alla dashboard), scrive i messaggi in `ponte_ais.log` e non invia nulla all'AIS.
+`tools/prova-feed.ps1` è lo strumento di prova in sola lettura usato per trovare la porta 8058.

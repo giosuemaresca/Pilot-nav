@@ -304,7 +304,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.14</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.15</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -521,17 +521,23 @@ async function startSensors(){
 }
 function currentRot(){
   if (st.demo) return st.rot;
-  const a = aisLive() ? aisSel() : null;
-  if (a && a.rot != null) return a.rot;      // ROT del sensore di bordo, se la nave lo trasmette
+  const a = cfg.aisSel ? aisSel() : null, only = aisOnly();
+  if (a && a.rot != null && (aisLive() || only)) return a.rot;      // ROT del sensore di bordo, se la nave lo trasmette
+  if (only) return a ? (a.rotH || 0) : 0;   // non sei a bordo: niente sensori dell'iPhone, ROT dalle variazioni di prora AIS
   return cfg.rotSrc === "cog" ? st.rotCog : st.rotRaw - cfg.rotBias;
 }
 function currentHdg(){
   const comp = st.comp != null && cfg.compOff != null ? (st.comp + cfg.compOff + 360) % 360 : null;
   if (st.demo){ st.hdgSrcUsed = "HDG"; return st.hdg; }
-  const a = aisLive() ? aisSel() : null;
-  if (a && a.hdg != null){                   // prora vera dalla girobussola di bordo, portata avanti con la ROT fino a ora
+  const a = cfg.aisSel ? aisSel() : null, only = aisOnly();
+  if (a && a.hdg != null && (aisLive() || only)){                   // prora vera dalla girobussola di bordo, portata avanti con la ROT fino a ora
     st.hdgSrcUsed = "HDG AIS";
     return (a.hdg + (currentRot() || 0) / 60 * Math.min((Date.now() - a.t) / 1000, 20) + 360) % 360;
+  }
+  if (only){                                 // nave AIS senza prora o non ancora sentita: mai la bussola dell'iPhone
+    if (a && a.cog != null && (a.sog || 0) > 1){ st.hdgSrcUsed = "HDG = COG AIS"; return a.cog; }
+    if (a && a.lastHdg != null){ st.hdgSrcUsed = "HDG AIS (ultima)"; return a.lastHdg; }
+    st.hdgSrcUsed = "HDG AIS ?"; return st.lastHdg != null ? st.lastHdg : 0;
   }
   if (cfg.hdgSrc === "compass" && comp != null){ st.hdgSrcUsed = "HDG bussola"; return comp; }
   if (cfg.hdgSrc !== "cog" && comp != null && (st.sog == null || st.sog < 2)){ st.hdgSrcUsed = "HDG bussola"; return comp; }
@@ -609,7 +615,14 @@ function aisLine(raw, now, snap, ageS){
   let s = ships.get(m.mmsi); if (!s){ s = { mmsi: m.mmsi }; ships.set(m.mmsi, s); }
   if (m.lat !== undefined){
     // nell'istantanea iniziale l'età della posizione non è nota: la si considera vecchia finché non ne arriva una nuova
-    Object.assign(s, { lat: m.lat, lon: m.lon, sog: m.sog, cog: m.cog, hdg: m.hdg, rot: m.rot, status: m.status, t: ageS != null ? now - ageS * 1000 : snap ? now - 120000 : now });
+    const tNew = ageS != null ? now - ageS * 1000 : snap ? now - 120000 : now;
+    // ROT ricavata dalle variazioni di prora tra due messaggi (per le navi che non trasmettono la ROT)
+    if (m.hdg != null && s.hdg != null && s.t && tNew > s.t && tNew - s.t < 60000){
+      const dh = ((m.hdg - s.hdg + 540) % 360) - 180, r = dh / ((tNew - s.t) / 60000);
+      s.rotH = s.rotH == null ? r : s.rotH * 0.5 + r * 0.5;
+    }
+    if (m.hdg != null) s.lastHdg = m.hdg;
+    Object.assign(s, { lat: m.lat, lon: m.lon, sog: m.sog, cog: m.cog, hdg: m.hdg, rot: m.rot, status: m.status, t: tNew });
   }
   for (const k of ["name", "callsign", "shiptype", "A", "B", "C", "Dd", "draught", "dest", "classB"]) if (m[k] !== undefined && m[k] !== "") s[k] = m[k];
 }
@@ -641,6 +654,8 @@ function aisAboard(s){                        // l'iPhone è sulla nave (entro ~
   return distBrg([p.lat, p.lon], [s.lat, s.lon]).d < lim;
 }
 // la nave scelta segue l'AIS; si passa al GPS dell'iPhone solo se l'AIS tace troppo e tu sei a bordo
+// nave AIS scelta e tu non risulti a bordo: prora e rotazione solo dall'AIS, mai dai sensori dell'iPhone
+function aisOnly(){ if (!cfg.aisSel || st.demo) return false; const a = aisSel(); return !(a && aisAboard(a)); }
 function aisLive(){
   const s = aisSel();
   if (!s || s.lat === undefined || st.demo) return false;
@@ -726,7 +741,7 @@ function render(force){
   const slow = force || now - lastSlow > 200; if (slow) lastSlow = now;
   const rot0 = currentRot() || 0, rot = Math.abs(rot0) < cfg.rotDead ? 0 : rot0, hdgSrc = currentHdg(), sog = st.sog || 0;
   // prora reattiva: gira subito con il giroscopio, e la fonte (COG/bussola) corregge la deriva in ~2 s
-  const gyroOk = !st.demo && st.gyroT && performance.now() - st.gyroT < 1000;
+  const gyroOk = !st.demo && st.gyroT && performance.now() - st.gyroT < 1000 && !aisOnly();
   const rate = gyroOk ? (st.rotFast - cfg.rotBias) : rot;                       // °/min
   if (hdgF == null) hdgF = hdgSrc;
   else {

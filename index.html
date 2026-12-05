@@ -335,7 +335,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.19</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.20</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -829,7 +829,7 @@ function render(force){
   headL.set(small ? [pos, shipPt(lat, lon, hdg, 0, hl)] : [shipPt(lat, lon, hdg, -dd.off, dd.bow), shipPt(lat, lon, hdg, -dd.off, dd.bow + hl)]);
   const fr = frame();
   for (const key in ptMk) ptMk[key].setLatLng(shipPt(lat, lon, hdg, fr[key][0], fr[key][1]));
-  st.hullLL = hull(lat, lon, hdg);                         // sagoma usata per escludere le distanze che la attraversano
+  st.hullLL = hull(lat, lon, hdg); st.hullHdg = hdg;                         // sagoma usata per escludere le distanze che la attraversano
 
   // velocità longitudinale e trasversali a prua e a poppa (corpo rigido: v_punto = v_antenna + ω × r)
   {
@@ -1006,13 +1006,20 @@ $("bDistX").onclick = () => { sel.clear(); picking = false; target = null; map.r
 // riferimento più vicino a p: segnalamenti (punti), moli/banchine/costa (segmenti), punti tuoi.
 // La linea di distanza non deve mai attraversare la sagoma: un riferimento "dietro" la nave
 // (es. la banchina dall'altro lato) si misura dall'altro bordo, quindi da questo punto si scarta.
-function nearestOn(p, maxD = Infinity){
+// Ogni pallino guarda solo nel suo settore di 180° a partire dalla fiancata:
+// dritta (MD, GD) solo a dritta, sinistra (MS, GS) solo a sinistra, prua solo avanti, poppa solo indietro.
+const SIDE = { MD: [1, 0], GD: [1, 0], MS: [-1, 0], GS: [-1, 0], PR: [0, 1], PP: [0, -1] };
+function nearestOn(p, maxD = Infinity, key = null){
+  const h = (st.hullHdg || 0) * D2R, sd = SIDE[key];
+  const nx = sd ? sd[0] * Math.cos(h) + sd[1] * Math.sin(h) : 0, ny = sd ? -sd[0] * Math.sin(h) + sd[1] * Math.cos(h) : 0;
+  const side = (x, y) => !sd || x * nx + y * ny > 0.01;   // il riferimento è dal lato giusto?
   const kx = Math.cos(p[0] * D2R) * 111320, ky = 111320, xy = q => [(q[1] - p[1]) * kx, (q[0] - p[0]) * ky];
   const H = (st.hullLL || []).map(xy);
   const inside = (x, y) => { let c = false; for (let i = 0, j = H.length - 1; i < H.length; j = i++){ const [xi, yi] = H[i], [xj, yj] = H[j];
     if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
   const cr = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-  const blocked = (x, y) => {                            // il segmento p→(x,y) entra nella sagoma?
+  const blocked = (x, y) => {                            // il segmento p→(x,y) è dal lato sbagliato o entra nella sagoma?
+    if (!side(x, y)) return true;
     if (H.length < 3) return false;
     const L0 = Math.hypot(x, y); if (L0 < 0.3) return false;
     const e = Math.min(0.5, L0 / 2) / L0;
@@ -1036,7 +1043,16 @@ function nearestOn(p, maxD = Infinity){
       const x = a[0] + t * dx, y = a[1] + t * dy, d = Math.hypot(x, y);
       if (best && d >= best.d) continue;
       if (!blocked(x, y)){ best = { d, q: [p[0] + y / ky, p[1] + x / kx], f }; continue; }
-      // il punto più vicino del tratto è coperto dalla nave: cerco lungo il tratto la parte visibile più vicina
+      if (sd){                                             // tratto tagliato al lato giusto: punto più vicino esatto
+        const sa = a[0] * nx + a[1] * ny, sb = b[0] * nx + b[1] * ny;
+        let t0 = 0, t1 = 1;
+        if (sa <= 0.02 && sb <= 0.02) continue;
+        if (sa < 0.02) t0 = (0.02 - sa) / (sb - sa); else if (sb < 0.02) t1 = (0.02 - sa) / (sb - sa);
+        const tt = l2 ? Math.max(t0, Math.min(t1, -(a[0] * dx + a[1] * dy) / l2)) : t0;
+        const cx = a[0] + tt * dx, cy = a[1] + tt * dy;
+        if (!blocked(cx, cy)){ take(cx, cy, f); continue; }
+      }
+      // il punto più vicino del tratto è dal lato sbagliato o coperto dalla nave: cerco lungo il tratto la parte visibile più vicina
       const n = Math.min(200, Math.max(8, Math.ceil(Math.sqrt(l2) / 2)));
       for (let k = 0; k <= n; k++) take(a[0] + dx * k / n, a[1] + dy * k / n, f);
     }
@@ -1051,7 +1067,7 @@ function updateDist(){
     if (!sel.has(key) || !cur || picking){ P.line.set([]); if (map.hasLayer(P.lbl)) map.removeLayer(P.lbl); if (sel.has(key)) rows.push(`<div class="r"><span>${PTN[key]}</span></div>`); continue; }
     const ll = ptMk[key].getLatLng(), p = [ll.lat, ll.lng];
     let q = null, name = "";
-    if (target){ q = target.q; name = target.name; } else { const n = nearestOn(p, cfg.refMax); if (n){ q = n.q; name = n.f.name; } }
+    if (target){ q = target.q; name = target.name; } else { const n = nearestOn(p, cfg.refMax, key); if (n){ q = n.q; name = n.f.name; } }
     if (!q){ P.line.set([]); if (map.hasLayer(P.lbl)) map.removeLayer(P.lbl); rows.push(`<div class="r"><span>${PTN[key]} → nessun riferimento entro ${cfg.refMax} m</span></div>`); continue; }
     const db = distBrg(p, q);
     P.line.set([p, q]);

@@ -26,6 +26,10 @@ body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(saf
 #rotbar{grid-column:span 4;height:8px;position:relative;padding:0!important}
 #rotbar i{position:absolute;top:0;bottom:0;background:var(--accent)}
 #rotbar b{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--muted)}
+#conn{grid-column:span 4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;padding:0!important;background:var(--line)}
+#conn span{background:var(--panel);padding:4px 7px;display:flex;align-items:baseline;justify-content:space-between;gap:4px}
+#conn i{font-style:normal;font-size:10px;color:var(--muted);white-space:nowrap}
+#conn b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #pos{grid-column:span 4;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-variant-numeric:tabular-nums;gap:6px}
 #gps{font-size:11px;padding:2px 6px;border-radius:6px;background:var(--line)}
 #gps.ok{background:var(--ok);color:#000}#gps.warn{background:var(--warn);color:#000}#gps.bad{background:var(--bad);color:#000}
@@ -83,6 +87,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <div><div class="k" id="kHdg">HDG</div><div class="v" id="dHdg">—<small>°</small></div></div>
   <div><div class="k">ROT</div><div class="v" id="dRot">—<small>°/m</small></div></div>
   <div id="rotbar"><b></b><i id="rotFill"></i></div>
+  <div id="conn"><span><i id="kL">LONG.</i><b id="vL">—</b></span><span><i id="kB">PRUA</i><b id="vB">—</b></span><span><i id="kS">POPPA</i><b id="vS">—</b></span></div>
   <div id="pos"><span id="dLat">—</span><span id="gps">GPS —</span><span id="dLon">—</span></div>
 </section>
 
@@ -130,6 +135,11 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <label>Previsione (minuti) <input id="cPredM" type="number" inputmode="decimal" step="0.5" min="0.5" max="15"></label>
   <div class="note">La fascia ("binario") mostra lo spazio che la nave occuperà da ora fino a quel tempo, con la sagoma disegnata alla fine.</div>
 
+  <h3>Manovra</h3>
+  <label>Velocità laterali prua/poppa <input id="cConn" type="checkbox" style="width:auto"></label>
+  <label>Unità <select id="cUnit"><option value="kn">nodi</option><option value="ms">metri al secondo</option></select></label>
+  <div class="note">Velocità longitudinale e velocità trasversali a prua e a poppa, calcolate da SOG, COG, prora e ROT (dell'AIS quando la nave la trasmette). Le frecce sulla sagoma sono lunghe quanto lo spostamento in 30 secondi.</div>
+
   <h3>Prora</h3>
   <label>Fonte HDG <select id="cHdgSrc">
     <option value="auto">Auto (COG in moto, bussola da fermo)</option>
@@ -164,7 +174,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.8</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-05.9</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -174,7 +184,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 const D2R = Math.PI / 180, KN = 1.943844;
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const cfg = { loa: 180, beam: 28, bow: 150, off: 0, hdgSrc: "auto", compOff: null, rotSrc: "gyro", rotInv: false, rotBias: 0, rotAuto: true, rotDead: 2,
+const cfg = { loa: 180, beam: 28, bow: 150, off: 0, hdgSrc: "auto", compOff: null, rotSrc: "gyro", rotInv: false, rotBias: 0, rotAuto: true, rotDead: 2, showConn: true, spdUnit: "kn",
               predM: 3, trail: 10, sat: false, night: false, rotTau: 8, refMode: "all", showPts: false, motion: "TM" };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem("pilotnav") || "{}")); } catch(e){}
 if (!(cfg.predM > 0)) cfg.predM = Array.isArray(cfg.predT) ? Math.max(...cfg.predT) : 3;
@@ -216,6 +226,7 @@ const swept = L.polygon([], { stroke: false, fillOpacity: .22, fillRule: "nonzer
 const predL = dual("line", 1, "pred", { dashArray: "5 6", opacity: .9 });
 const endL = dual("polygon", 1.5, "pred", { fill: false });
 const headL = dual("line", 1.2, "own");
+const latL = dual("line", 2.2, "vrm");          // frecce delle velocità trasversali a prua e a poppa
 const shipL = dual("polygon", 2.5, "own", { fill: true, fillOpacity: .5 });
 // simbolo standard ECDIS della nave propria (due cerchi concentrici), quando la sagoma in scala è troppo piccola
 const osA = L.circleMarker([0, 0], { radius: 10, color: "#000", weight: 4, opacity: .4, fill: false, interactive: false });
@@ -562,6 +573,7 @@ function drawOthers(){
     if (dm && z >= 13){
       L.polygon(hullOf(s.lat, s.lon, h, dm), { color: "#000", weight: 3.5, opacity: .55, fill: false, interactive: false }).addTo(others);
       L.polygon(hullOf(s.lat, s.lon, h, dm), { color: col, weight: 1.6, fillColor: col, fillOpacity: .35, interactive: false }).addTo(others);
+      L.circleMarker([s.lat, s.lon], { radius: 2.5, color: "#000", weight: 1, fillColor: "#fff", fillOpacity: 1, interactive: false }).addTo(others);   // antenna AIS
     } else {
       const k = Math.pow(2, 15 - z) * 40;
       L.polygon([shipPt(s.lat, s.lon, h, 0, k), shipPt(s.lat, s.lon, h, k * .45, -k * .6), shipPt(s.lat, s.lon, h, -k * .45, -k * .6)],
@@ -619,6 +631,22 @@ function render(force){
   const fr = frame();
   for (const key in ptMk) ptMk[key].setLatLng(shipPt(lat, lon, hdg, fr[key][0], fr[key][1]));
 
+  // velocità longitudinale e trasversali a prua e a poppa (corpo rigido: v_punto = v_antenna + ω × r)
+  {
+    const beta = sog >= 0.5 ? (((cog - hdg) % 360) + 540) % 360 - 180 : 0;      // scarroccio (° tra COG e prora)
+    const u = sog * Math.cos(beta * D2R) / KN, vA = sog * Math.sin(beta * D2R) / KN;   // m/s; trasversale + = verso dritta
+    const w = rot * D2R / 60;                                                     // rad/s, + = accosta a dritta
+    const vB = vA + w * dd.bow, vS = vA - w * (dd.loa - dd.bow);
+    st.conn = { u, vB, vS };
+    const arrow = (p, v) => {
+      if (small || Math.abs(v) < 0.03) return [];
+      const sg = Math.sign(v), len = Math.max(mpp * 14, Math.abs(v) * 30), hs = Math.min(len * 0.35, mpp * 9);
+      const P = (x, y) => shipPt(lat, lon, hdg, x, y), a = P(p[0], p[1]), b = P(p[0] + sg * len, p[1]);
+      return [[a, b], [b, P(p[0] + sg * (len - hs), p[1] + hs * 0.6)], [b, P(p[0] + sg * (len - hs), p[1] - hs * 0.6)]];
+    };
+    latL.set(cfg.showConn ? [...arrow(fr.PR, vB), ...arrow(fr.PP, vS)] : []);
+  }
+
   // previsione: la nave avanza su COG/SOG e ruota con la ROT, per i minuti impostati
   const T = Math.round(cfg.predM * 60);
   const moving = sog > 0.3 || Math.abs(rot) >= 1, path = [pos], fut = [{ lat, lon, h: hdg }];
@@ -667,6 +695,14 @@ function fmtPos(v, isLat){
 }
 function setGps(cls, txt){ const g = $("gps"); g.className = cls; g.textContent = txt; }
 function panel(){
+  $("conn").style.display = cfg.showConn ? "" : "none";
+  if (cfg.showConn){
+    const ms = cfg.spdUnit === "ms", k = ms ? 1 : KN, dec = ms ? 2 : 1, un = ms ? "m/s" : "kn", c = st.conn;
+    $("kL").textContent = "LONG. " + un; $("kB").textContent = "PRUA " + un; $("kS").textContent = "POPPA " + un;
+    const lat = v => { const x = Math.abs(v * k); return x < (ms ? 0.01 : 0.05) ? "0" : v > 0 ? x.toFixed(dec) + " →" : "← " + x.toFixed(dec); };
+    $("vL").textContent = !c ? "—" : (c.u >= 0 ? "↑ " : "↓ ") + Math.abs(c.u * k).toFixed(dec);
+    $("vB").textContent = !c ? "—" : lat(c.vB); $("vS").textContent = !c ? "—" : lat(c.vS);
+  }
   const rot = currentRot(), hdg0 = currentHdg(), hdg = cur ? cur.hdg : hdg0;
   const set = (id, v, u) => $(id).innerHTML = `${v}<small>${u}</small>`;
   set("dSog", st.sog == null ? "—" : st.sog.toFixed(1), "kn");
@@ -932,7 +968,7 @@ function offNote(){ $("offNote").textContent = cfg.compOff == null ? "Scrivi la 
 $("bSet").onclick = () => {
   $("cLoa").value = cfg.loa; $("cBeam").value = cfg.beam; $("cBow").value = cfg.bow; $("cOff").value = cfg.off;
   $("cPredM").value = cfg.predM; $("cRefMax").value = cfg.refMax;
-  $("cHdgSrc").value = cfg.hdgSrc; $("cRotSrc").value = cfg.rotSrc; $("cRotInv").checked = cfg.rotInv; $("cRotTau").value = cfg.rotTau; $("cRotAuto").checked = cfg.rotAuto; $("cRotDead").value = cfg.rotDead; biasNote();
+  $("cHdgSrc").value = cfg.hdgSrc; $("cRotSrc").value = cfg.rotSrc; $("cRotInv").checked = cfg.rotInv; $("cRotTau").value = cfg.rotTau; $("cRotAuto").checked = cfg.rotAuto; $("cRotDead").value = cfg.rotDead; biasNote(); $("cConn").checked = cfg.showConn; $("cUnit").value = cfg.spdUnit;
   $("cTrail").value = cfg.trail; $("cAisUrl").value = cfg.aisUrl || ""; $("cAisKey").value = cfg.aisKey || ""; sternNote(); offNote(); featNote();
   $("set").style.display = "flex";
 };
@@ -951,7 +987,7 @@ $("bClose").onclick = () => {
   cfg.bow = Math.min(cfg.loa, Math.max(0, +$("cBow").value || 0)); cfg.off = +$("cOff").value || 0;
   const pm = parseFloat(String($("cPredM").value).replace(",", ".")); if (pm > 0) cfg.predM = Math.min(15, pm);
   cfg.refMax = +$("cRefMax").value || 500;
-  cfg.hdgSrc = $("cHdgSrc").value; cfg.rotSrc = $("cRotSrc").value; cfg.rotInv = $("cRotInv").checked; cfg.rotTau = +$("cRotTau").value; cfg.rotAuto = $("cRotAuto").checked; cfg.rotDead = +$("cRotDead").value;
+  cfg.hdgSrc = $("cHdgSrc").value; cfg.rotSrc = $("cRotSrc").value; cfg.rotInv = $("cRotInv").checked; cfg.rotTau = +$("cRotTau").value; cfg.rotAuto = $("cRotAuto").checked; cfg.rotDead = +$("cRotDead").value; cfg.showConn = $("cConn").checked; cfg.spdUnit = $("cUnit").value;
   cfg.trail = +$("cTrail").value;
   const nu = $("cAisUrl").value.trim(); if (nu !== (cfg.aisUrl || "")){ aisSeq = 0; ships.clear(); } cfg.aisUrl = nu; cfg.aisKey = $("cAisKey").value.trim();
   save(); $("set").style.display = "none"; hdgF = null; render(true);

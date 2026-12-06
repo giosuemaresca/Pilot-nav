@@ -349,7 +349,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-06.24</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-06.25</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -574,10 +574,12 @@ function aisRot(a){
   const ais = a.rot, fit = a.rotFit;
   if (fit == null) return ais != null ? ais : null;
   if (ais == null) return fit;
-  const tol = Math.max(4, 0.4 * Math.abs(fit));
-  if (Math.abs(ais - fit) <= tol) return ais;                          // concordano: la ROT di bordo è più pronta
-  if (Math.sign(ais) === Math.sign(fit) && Math.abs(ais) >= 1 && Math.abs(fit) >= 1) return (ais + fit) / 2;   // stessa direzione: via di mezzo
-  return fit;                                                          // 0 fisso o direzione opposta: vale la prora
+  // la ROT di bordo è istantanea e si usa sempre così com'è; la prora serve solo a scartarla quando è palesemente falsa
+  const af = Math.abs(fit), aa = Math.abs(ais);
+  const stuck0 = aa < 1 && af >= 5;                                    // trasmette 0 ma la prora sta girando
+  const wrongSide = aa >= 5 && af >= 5 && Math.sign(ais) !== Math.sign(fit);
+  const wild = aa > 2 * af + 15;                                       // molto più grande di quanto gira la prora
+  return stuck0 || wrongSide || wild ? fit : ais;
 }
 function currentRot(){
   if (st.demo) return st.rot;
@@ -694,13 +696,13 @@ function aisLine(raw, now, snap, ageS){
       if (dm > 40 && dm > vMax * dt + 20 && (s.jump = (s.jump || 0) + 1) < 3){ s.bad = (s.bad || 0) + 1; return; }
     }
     s.jump = 0; s.pk = key;
-    // ROT ricavata dalla prora: retta che passa meglio tra le prore degli ultimi ~30 s (la prora AIS è al grado intero,
+    // ROT ricavata dalla prora (solo controllo e riserva): retta tra le prore degli ultimi ~20 s (la prora AIS è al grado intero,
     // quindi da due soli messaggi a 10 s di distanza la ROT sbaglia di ±6 °/min: con più punti l'errore cala)
     if (m.hdg != null){
       const hh = s.hh || (s.hh = []);
       let h = m.hdg;
       if (hh.length){ const last = hh[hh.length - 1].h; h = last + (((m.hdg - last) % 360) + 540) % 360 - 180; }
-      hh.push({ t: tNew, h }); while (hh.length && tNew - hh[0].t > 30000) hh.shift();
+      hh.push({ t: tNew, h }); while (hh.length && tNew - hh[0].t > 20000) hh.shift();
       s.rotFit = null;
       if (hh.length >= 2 && tNew - hh[0].t >= 6000){
         const n = hh.length, t0 = hh[0].t; let sx = 0, sy = 0, sxx = 0, sxy = 0;
@@ -896,11 +898,11 @@ function render(force){
 
   // velocità longitudinale e trasversali a prua e a poppa (corpo rigido: v_punto = v_antenna + ω × r)
   {
-    // velocità sul fondo come vettore (media degli ultimi messaggi AIS), poi scomposta sugli assi della nave:
+    // velocità sul fondo come vettore (ultimo messaggio AIS), poi scomposta sugli assi della nave:
     // niente soglia sotto cui lo scarroccio vale 0, che in manovra lenta è proprio quando serve
     let ve = 0, vn = 0;
     const aa = aisLive() ? aisSel() : null;
-    if (aa && aa.vh && aa.vh.length){ const L0 = aa.vh[aa.vh.length - 1].t, v = aa.vh.filter(x => L0 - x.t <= 12000); v.forEach(x => { ve += x.e; vn += x.n; }); ve /= v.length; vn /= v.length; }
+    if (aa && aa.vh && aa.vh.length){ const x = aa.vh[aa.vh.length - 1]; ve = x.e; vn = x.n; }      // ultimo messaggio, nessuna media
     else if (sog >= 0.3){ ve = sog / KN * Math.sin(cog * D2R); vn = sog / KN * Math.cos(cog * D2R); }
     if (Math.hypot(ve, vn) < 0.05){ ve = 0; vn = 0; }                     // sotto 0,1 kn: ferma
     const hr = hdg * D2R, u = vn * Math.cos(hr) + ve * Math.sin(hr), vA = ve * Math.cos(hr) - vn * Math.sin(hr);   // m/s; trasversale + = verso dritta

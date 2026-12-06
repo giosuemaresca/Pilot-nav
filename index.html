@@ -351,7 +351,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-06.27</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-06.28</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -685,7 +685,14 @@ function aisLine(raw, now, snap, ageS){
   if (m.lat !== undefined){
     // ora del rilevamento: dal secondo UTC scritto nel messaggio dal GPS di bordo, altrimenti dall'arrivo
     let tNew = ageS != null ? now - ageS * 1000 : snap ? now - 120000 : now;
-    if (!snap && m.sec != null && m.sec < 60){ const nowS = new Date(now).getUTCSeconds(), a = (nowS - m.sec + 60) % 60; if (a < 50) tNew = now - a * 1000; }
+    if (!snap && m.sec != null && m.sec < 60){
+      const nowS = new Date(now).getUTCSeconds(), a = (nowS - m.sec + 60) % 60;
+      // alcune navi hanno l'orologio AIS spostato di parecchi secondi (nel registro: una nave militare sempre +26 s):
+      // si toglie il ritardo minimo tipico di quella nave, così non viene portata avanti nel tempo per sbaglio
+      const ag = s.ages || (s.ages = []); ag.push(a); if (ag.length > 12) ag.shift();
+      const off = Math.min(...ag), rel = a - off;
+      if (rel < 50) tNew = now - rel * 1000;
+    }
     // la stessa frase arriva da più stazioni base, e a volte in ritardo: si tiene solo un rilevamento più recente dell'ultimo
     const key = payload;
     if (s.pk === key){ s.dup = (s.dup || 0) + 1; return; }

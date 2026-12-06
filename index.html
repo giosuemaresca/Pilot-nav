@@ -123,6 +123,7 @@ body.drw #map{right:calc(min(44vw,250px) + 58px)}
 body.night .lbl.v span{background:rgba(0,0,0,.8);color:#d06060}
 .lbl.g span{font-size:12px;padding:1px 5px}
 #dist .row{display:flex;gap:6px;margin-top:6px}
+#upd{display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 8px);z-index:3000;background:#00b8d4;color:#000;font:700 14px -apple-system,sans-serif;padding:10px 14px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.4);max-width:90vw;text-align:center}
 .nmr{display:flex;gap:6px;align-items:center;margin:8px 0 4px}
 .nmr span{font-size:13px;color:var(--muted);margin-right:auto}
 .nmr button{background:var(--line);color:var(--text);border:0;border-radius:8px;height:34px;padding:0 10px;font-size:13px;font-weight:700}
@@ -285,6 +286,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   </div>
 </div>
 
+<div id="upd">Nuova versione di Pilot Nav · tocca qui per aggiornare</div>
 <div id="aisBox"><div class="box">
   <div class="hd"><b>Nave pilotata</b><button id="aisClose">Chiudi</button></div>
   <input id="aisQ" type="search" placeholder="Cerca nome o MMSI" autocomplete="off">
@@ -349,7 +351,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-06.25</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-06.26</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1495,6 +1497,19 @@ let wl = null;
 async function keepAwake(){ try { if ("wakeLock" in navigator && !wl){ wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => wl = null); } } catch(e){} }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+// aggiornamenti: quando torni sull'app e ogni 5 minuti controlla se su GitHub c'è una versione nuova;
+// non ricarica da sola (potresti essere in manovra): compare un avviso, lo tocchi e si aggiorna
+const MYVER = (document.body.innerHTML.match(/versione (\d{4}-\d\d-\d\d\.\d+)/) || [])[1];
+async function checkUpd(){
+  if (location.protocol !== "https:" || !MYVER || document.hidden) return;
+  try {
+    const t = await (await fetch("index.html?v=" + Date.now(), { cache: "no-store" })).text();
+    const v = (t.match(/versione (\d{4}-\d\d-\d\d\.\d+)/) || [])[1];
+    if (v && v !== MYVER) $("upd").style.display = "block";
+  } catch(e){}
+}
+document.addEventListener("visibilitychange", checkUpd); setInterval(checkUpd, 300000); setTimeout(checkUpd, 5000);
+$("upd").onclick = () => location.reload();
 
 applyLook(); distButtons(); applyPts(); applyMot(); applyDrw(); applySync();
 // disegno a ~30 fotogrammi al secondo, pannello dati 4 volte al secondo

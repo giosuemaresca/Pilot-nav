@@ -111,3 +111,8 @@ il conteggio si vede nella finestra AIS, accanto allo stato del ponte.
 ## 9. Pivot point e tendenza della ROT
 - **Pivot point (PP)**: il punto dell'asse della nave che in quel momento non si sposta di lato. Compare sulla carta (cerchio magenta "PP") e nel pannello ⇔ con la distanza da prua, quando la nave accosta (ROT ≥ 3 °/min) e avanza (≥ 0,5 kn). Si calcola da ROT, prora e COG: con l'AIS segue i loro aggiornamenti.
 - **Tendenza ROT**: accanto alla ROT ▲ vuol dire che l'accostata sta aumentando, ▼ che sta calando. Con "Previsione con tendenza ROT" (⚙︎) il binario non usa una ROT fissa ma quella verso cui sta andando l'accostata.
+
+## 10. ROT e velocità trasversali dall'AIS
+- La ROT trasmessa dalla nave viene controllata con la prora: se la nave trasmette 0 fisso o valori che non tornano con la prora che cambia, l'app usa la ROT ricavata dalle prore degli ultimi 30 s.
+- Le velocità trasversali di prua e poppa vengono dal vettore velocità (media degli ultimi messaggi AIS) scomposto sugli assi della nave, anche a velocità molto basse.
+- Nella finestra AIS: "Nomi sulla carta" → Tutti, solo Rimorchiatori (con pilotine e mezzi portuali) o Nessuno.

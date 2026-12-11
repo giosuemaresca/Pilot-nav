@@ -253,8 +253,9 @@ function diagHtml(){
   if (!diag) return "";
   if (diag.errore) return `<details class="diag" open><summary>Stato registrazione</summary><p>${esc(diag.errore)}</p></details>`;
   const P = (diag.porti || {})[PORTO] || {}, ok = diag.ultima_porto_s != null && diag.ultima_porto_s < 120;
-  return `<details class="diag"><summary>Stato registrazione ${ok ? "✓" : "⚠︎"}</summary>
-    <p>Dashboard avviata ${esc(diag.avvio)} · ricevitore porto: ${diag.ultima_porto_s == null ? "nessuna riga" : ok ? "collegato" : "fermo da " + Math.round(diag.ultima_porto_s / 60) + " min"} (${diag.righe_porto} righe, ${diag.pos_porto} posizioni) · stream di riserva ${diag.pos_stream} posizioni</p>
+  const okP = PORTO === "CIV" ? ok : (diag.ultima_fco_s != null && diag.ultima_fco_s < 120) || ok;
+  return `<details class="diag"><summary>Stato registrazione ${okP ? "✓" : "⚠︎"}</summary>
+    <p>Dashboard avviata ${esc(diag.avvio)} · AISNET Civitavecchia: ${diag.ultima_porto_s == null ? "nessuna riga" : ok ? "collegato" : "fermo da " + Math.round(diag.ultima_porto_s / 60) + " min"} (${diag.righe_porto} righe) · AISNET Fiumicino: ${diag.ultima_fco_s == null ? "nessuna riga" : diag.ultima_fco_s < 120 ? "collegato" : "fermo da " + Math.round(diag.ultima_fco_s / 60) + " min"} (${diag.righe_fco || 0} righe) · posizioni AISNET ${diag.pos_porto} · stream di riserva ${diag.pos_stream}</p>
     <p>Navi seguite qui: <b>${P.seguite || 0}</b> · dentro: ${esc((P.dentro || []).join(", ") || "nessuna")}</p>
     <p>Manovre in corso: ${esc((P.aperte || []).join(", ") || "nessuna")}</p>
     ${(diag.errori || []).length ? `<p style="color:#ff8a80">Errori:<br>${diag.errori.map(esc).join("<br>")}</p>` : ""}
@@ -345,7 +346,7 @@ async function apri(file){
   $("who").className = "pill";
   $("who").innerHTML = `<b>${esc(VERSO(M))}</b> · ${new Date(M.tc).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" })} ${hhmm(M.tc)} · ${d.loa}×${d.beam} m <span style="color:var(--muted)">ⓘ</span>` +
     `<span class="x"><br>${M.draught ? "pescaggio " + M.draught + " m · " : ""}${TIPO(M.type) ? TIPO(M.type) + " · " : ""}MMSI ${M.mmsi}${M.dest ? " · per " + esc(M.dest) : ""}` +
-    ((M.porto || "CIV") !== "CIV" ? `<br>dati AIS da Open Waters / AISHub: ${M.track.length} posizioni, meno fitte del ricevitore del porto` : "") + `</span>`;
+    ((M.porto || "CIV") !== "CIV" ? `<br>${M.track.length} posizioni AIS (AISNET di Fiumicino, Open Waters / AISHub di riserva)` : "") + `</span>`;
   RIF = M.rif || PUNTO1; $("kP").textContent = (M.porto || "CIV") === "CIV" && M.posto !== "SPM" ? "IMB." : (M.posto || "R1").slice(0, 5);
   metShow();
   $("tA").textContent = hhmm(M.t0); $("tB").textContent = hhmm(M.t1);

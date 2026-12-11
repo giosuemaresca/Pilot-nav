@@ -35,6 +35,9 @@ button:active{transform:scale(.93)}
 .tg.E{background:#00e676}.tg.U{background:#ffb74d}
 .mr .nm{flex:1;min-width:0}.mr .nm b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mr .nm span{font-size:12px;color:var(--muted)}
+.diag{margin:10px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted);background:var(--card)}
+.diag summary{font-weight:700;color:var(--text);font-size:13px}
+.diag p{margin:6px 0;line-height:1.45;word-break:break-word}
 #msg{padding:20px;color:var(--muted);text-align:center;line-height:1.5}
 /* replay */
 #replay{flex:1;display:none;flex-direction:column;min-height:0}
@@ -175,7 +178,7 @@ let PORTO = QS.get("porto") || (DASH ? "CIV" : cfg.repPorto) || "CIV";
 const base = () => DASH ? "" : (cfg.aisUrl || "").trim().replace(/\/+$/, "");
 const key = () => !DASH && cfg.aisKey ? "k=" + encodeURIComponent(cfg.aisKey) : "";
 const API_L = DASH ? "/api/manovre?" : "/manovre?", API_M = DASH ? "/api/manovra?id=" : "/manovra?id=";
-const VERSO = m => (m.porto || "CIV") === "CIV" ? (m.dir === "E" ? "ENTRATA" : "USCITA") : (m.dir === "E" ? "ORMEGGIO" : "DISORMEGGIO") + (m.posto ? " " + m.posto : "");
+const VERSO = m => (m.porto || "CIV") === "CIV" && m.posto !== "SPM" ? (m.dir === "E" ? "ENTRATA" : "USCITA") : (m.dir === "E" ? "ORMEGGIO" : "DISORMEGGIO") + (m.posto ? " " + m.posto : "");
 const hhmm = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 const hhmmss = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Rome" });
 const giorno = ms => new Date(ms).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
@@ -192,7 +195,7 @@ document.querySelectorAll(".pflt button").forEach(b => b.onclick = () => { PORTO
 portoUi();
 
 /* ---------------- elenco ---------------- */
-let elenco = [], filtro = "T";
+let elenco = [], filtro = "T", diag = null;
 async function carica(){
   if (!DASH && !base()){ $("rows").innerHTML = `<div id="msg">Imposta prima l'indirizzo del ponte AIS in Pilot Nav (⚙︎ → AIS della stazione).</div>`; return; }
   try {
@@ -200,14 +203,26 @@ async function carica(){
     if (r.status === 404 && DASH){ $("rows").innerHTML = `<div id="msg">La dashboard non ha ancora la registrazione delle manovre.</div>`; return; }
     if (r.status === 404 || r.status === 502){ $("rows").innerHTML = `<div id="msg">${r.status === 502 ? "Il ponte AIS non riesce a leggere le manovre dalla Dashboard piloti: controlla che la dashboard sia accesa sullo stesso PC." : "Il ponte AIS sul PC della Dashboard va aggiornato una volta a mano: avvia <b>aggiorna_ponte.bat</b> nella cartella del ponte. Poi si aggiorna da solo."}</div>`; return; }
     if (r.status === 403){ $("rows").innerHTML = `<div id="msg">Chiave errata: controllala in Pilot Nav (⚙︎ → AIS della stazione).</div>`; return; }
-    const j = await r.json(); elenco = j.manovre || [];
+    const j = await r.json(); elenco = j.manovre || []; diag = j.diag || null;
     disegnaElenco(j.giorni);
   } catch(e){ $("rows").innerHTML = `<div id="msg">${DASH ? "Dashboard non raggiungibile." : "Ponte AIS non raggiungibile. Controlla che Tailscale sia attivo sul telefono."}</div>`; }
+}
+// stato della registrazione: serve a capire perché una manovra non c'è
+function diagHtml(){
+  if (!diag) return "";
+  if (diag.errore) return `<details class="diag" open><summary>Stato registrazione</summary><p>${esc(diag.errore)}</p></details>`;
+  const P = (diag.porti || {})[PORTO] || {}, ok = diag.ultima_porto_s != null && diag.ultima_porto_s < 120;
+  return `<details class="diag"><summary>Stato registrazione ${ok ? "✓" : "⚠︎"}</summary>
+    <p>Dashboard avviata ${esc(diag.avvio)} · ricevitore porto: ${diag.ultima_porto_s == null ? "nessuna riga" : ok ? "collegato" : "fermo da " + Math.round(diag.ultima_porto_s / 60) + " min"} (${diag.righe_porto} righe, ${diag.pos_porto} posizioni) · stream di riserva ${diag.pos_stream} posizioni</p>
+    <p>Navi seguite qui: <b>${P.seguite || 0}</b> · dentro: ${esc((P.dentro || []).join(", ") || "nessuna")}</p>
+    <p>Manovre in corso: ${esc((P.aperte || []).join(", ") || "nessuna")}</p>
+    ${(diag.errori || []).length ? `<p style="color:#ff8a80">Errori:<br>${diag.errori.map(esc).join("<br>")}</p>` : ""}
+    <p>Ultimi eventi:<br>${(diag.eventi || []).map(esc).join("<br>") || "nessuno"}</p></details>`;
 }
 function disegnaElenco(giorni){
   const q = $("q").value.trim().toUpperCase();
   const v = elenco.filter(m => (m.porto || "CIV") === PORTO && (filtro === "T" || m.dir === filtro) && (!q || (m.name || "").toUpperCase().includes(q) || String(m.mmsi).includes(q)));
-  if (!v.length){ $("rows").innerHTML = `<div id="msg">${elenco.length ? "Nessuna manovra con questo filtro." : (PORTO === "CIV" ? "Nessuna manovra registrata finora. Le entrate e le uscite dal porto di Civitavecchia vengono salvate in automatico" : "Nessuna manovra registrata finora. Gli ormeggi e i disormeggi a R1, R2 e al campo boe di Ardea vengono salvati in automatico") + (giorni ? ` e restano ${giorni} giorni` : "") + "."}</div>`; return; }
+  if (!v.length){ $("rows").innerHTML = diagHtml() + `<div id="msg">${elenco.length ? "Nessuna manovra con questo filtro." : (PORTO === "CIV" ? "Nessuna manovra registrata finora. Le entrate e le uscite dal porto di Civitavecchia vengono salvate in automatico" : "Nessuna manovra registrata finora. Gli ormeggi e i disormeggi a R1, R2 e al campo boe di Ardea vengono salvati in automatico") + (giorni ? ` e restano ${giorni} giorni` : "") + "."}</div>`; return; }
   let h = "", g = "";
   for (const m of v){
     const gg = giorno(m.tc); if (gg !== g){ g = gg; h += `<div class="day">${esc(gg)}</div>`; }
@@ -215,7 +230,7 @@ function disegnaElenco(giorni){
     h += `<div class="mr" data-f="${esc(m.file)}"><span class="ora">${hhmm(m.tc)}</span><span class="tg ${m.dir}">${esc(VERSO(m))}</span>` +
       `<span class="nm"><b>${esc(m.name || "MMSI " + m.mmsi)}</b><span>${m.loa ? m.loa + "×" + m.beam + " m · " : ""}${TIPO(m.type) ? TIPO(m.type) + " · " : ""}${dur} min${m.maxsog ? " · max " + m.maxsog.toFixed(1) + " kn" : ""}${m.rim ? " · " + m.rim + " rim." : ""}</span></span></div>`;
   }
-  $("rows").innerHTML = h;
+  $("rows").innerHTML = h + diagHtml();
 }
 document.querySelectorAll(".flt button[data-f]").forEach(b => b.onclick = () => { filtro = b.dataset.f; document.querySelectorAll(".flt button[data-f]").forEach(x => x.classList.toggle("on", x === b)); disegnaElenco(); });
 $("q").oninput = () => disegnaElenco();
@@ -285,7 +300,7 @@ async function apri(file){
   $("who").innerHTML = `<b>${esc(VERSO(M))}</b> · ${new Date(M.tc).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" })} ${hhmm(M.tc)} · ${d.loa}×${d.beam} m <span style="color:var(--muted)">ⓘ</span>` +
     `<span class="x"><br>${M.draught ? "pescaggio " + M.draught + " m · " : ""}${TIPO(M.type) ? TIPO(M.type) + " · " : ""}MMSI ${M.mmsi}${M.dest ? " · per " + esc(M.dest) : ""}` +
     ((M.porto || "CIV") !== "CIV" ? `<br>dati AIS da Open Waters / AISHub: ${M.track.length} posizioni, meno fitte del ricevitore del porto` : "") + `</span>`;
-  RIF = M.rif || PUNTO1; $("kP").textContent = (M.porto || "CIV") === "CIV" ? "IMB." : (M.posto || "R1").slice(0, 5);
+  RIF = M.rif || PUNTO1; $("kP").textContent = (M.porto || "CIV") === "CIV" && M.posto !== "SPM" ? "IMB." : (M.posto || "R1").slice(0, 5);
   metShow();
   $("tA").textContent = hhmm(M.t0); $("tB").textContent = hhmm(M.t1);
   const b = L.latLngBounds(M.track.map(p => [p.lat, p.lon])); map.fitBounds(b, { padding: [20, 20], animate: false });

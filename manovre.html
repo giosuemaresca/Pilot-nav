@@ -26,8 +26,10 @@ button:active{transform:scale(.93)}
 .flt{display:flex;gap:6px;padding:8px 10px;flex-wrap:wrap}
 .flt button{background:var(--card);border:1px solid var(--line);border-radius:9px;height:36px;padding:0 12px;font-weight:700;font-size:14px}
 .flt button.on{background:rgba(79,195,247,.15);border-color:var(--accent);color:var(--accent)}
-.dflt{align-items:center;padding-top:0}.dflt span{color:var(--muted);font-size:13px}
-.dflt input{flex:1;min-width:0;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 6px;font-size:15px;height:36px;color-scheme:dark}
+.dflt{align-items:center;padding-top:0;flex-wrap:nowrap;gap:4px}.dflt span{color:var(--muted);font-size:13px;flex:0 0 auto}
+.dflt input{flex:1 1 0;min-width:0;width:0;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:4px;font-size:14px;height:36px;color-scheme:dark;-webkit-appearance:none;appearance:none}
+.dflt input:invalid,.dflt input[value=""]{color:var(--muted)}
+.dflt button{flex:0 0 auto;padding:0 9px!important}
 #q{flex:1;min-width:140px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:16px}
 #rows{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 10px 20px}
 .day{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:14px 2px 6px;font-weight:700}

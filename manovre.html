@@ -287,7 +287,8 @@ $("rows").onclick = e => { const r = e.target.closest(".mr"); if (r) apri(r.data
 let map = null, osm, sat, sea;
 function initMap(){
   if (map) return;
-  map = L.map("map", { zoomControl: false, maxZoom: 21, zoomSnap: 0.5, attributionControl: true }).setView(RIF, 15);
+  map = L.map("map", { zoomControl: false, maxZoom: 21, zoomSnap: 0.5, attributionControl: true, preferCanvas: true }).setView(RIF, 15);
+  window._rep = { map: () => map, pt: k => ptMk[k] && map.latLngToContainerPoint(ptMk[k].getLatLng()) };      // usato solo per le prove
   osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
   sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 21, maxNativeZoom: 19, attribution: "Esri World Imagery" });
   sea = L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 18, attribution: "© OpenSeaMap" });
@@ -302,7 +303,7 @@ function initMap(){
 }
 $("bSat").onclick = () => { cfg.sat = !cfg.sat; saveCfg(); map.removeLayer(cfg.sat ? osm : sat); (cfg.sat ? sat : osm).addTo(map); sea.bringToFront(); look(); };
 $("bNight").onclick = () => { cfg.night = !cfg.night; saveCfg(); look(); };
-function look(){ document.body.classList.toggle("night", !!cfg.night); $("bNight").classList.toggle("on", !!cfg.night); $("bSat").classList.toggle("on", !!cfg.sat); grDraw(); draw(); }
+function look(){ document.body.classList.toggle("night", !!cfg.night); $("bNight").classList.toggle("on", !!cfg.night); $("bSat").classList.toggle("on", !!cfg.sat); palette(); resetG(); grDraw(); draw(); }
 
 /* ---------------- geometria ---------------- */
 function offset(lat, lon, e, n){ return [lat + n / 111320, lon + e / (111320 * Math.cos(lat * D2R))]; }
@@ -340,6 +341,7 @@ async function apri(file){
     M = prepara(await r.json());
   } catch(e){ $("title").textContent = "Manovra non disponibile"; return; }
   history.replaceState(null, "", "#" + encodeURIComponent(file));
+  resetG(); updateDist.r = {};
   s = 0; dur = M.track[M.track.length - 1].s; target = null; picking = false; playing = false; loadFeats(); $("play").textContent = "▶";
   $("title").textContent = (M.name || "MMSI " + M.mmsi);
   const d = M.d;
@@ -460,8 +462,26 @@ function otherAt(o, t){
 
 /* ---------------- disegno ---------------- */
 const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
-const colOf = o => o.type === 52 || o.type === 31 || o.type === 32 ? css("--tug") : o.type === 50 ? css("--pil") : css("--oth");
+let PAL = {};
+function palette(){ PAL = { own: css("--own"), tug: css("--tug"), pil: css("--pil"), oth: css("--oth"), stb: css("--stb"), prt: css("--prt") }; }
+const colOf = o => o.type === 52 || o.type === 31 || o.type === 32 ? PAL.tug : o.type === 50 ? PAL.pil : PAL.oth;
 let lastDraw = 0;
+/* livelli della carta che restano: a ogni fotogramma si spostano, non si ricreano (replay fluido anche sul telefono) */
+let G = {}, used = new Set();
+function resetG(){ if (lay) lay.clearLayers(); G = {}; }
+function shp(key, kind, ll, opt){
+  used.add(key); let l = G[key];
+  if (!l){ l = G[key] = (kind === "pg" ? L.polygon : L.polyline)(ll, Object.assign({ interactive: false }, opt)).addTo(lay); }
+  else l.setLatLngs(ll);
+  return l;
+}
+function lbl(key, ll, cls, html){
+  used.add(key); let m = G[key];
+  if (!m){ m = G[key] = L.marker(ll, { interactive: false, icon: L.divIcon({ className: cls, html, iconSize: null }) }).addTo(lay); m._h = html; }
+  else { m.setLatLng(ll); if (m._h !== html){ m.setIcon(L.divIcon({ className: cls, html, iconSize: null })); m._h = html; } }
+}
+function dot(key, ll, opt){ used.add(key); let m = G[key]; if (!m) m = G[key] = L.circleMarker(ll, Object.assign({ interactive: false }, opt)).addTo(lay); else m.setLatLng(ll); }
+function pulisci(){ for (const k in G) if (!used.has(k)){ lay.removeLayer(G[k]); delete G[k]; } used = new Set(); }
 // ROT del tracciato attorno all'istante t (per la tendenza della previsione): pendenza in °/min al secondo, ultimi 20 s
 function rotAccAt(t){
   const tr = M.track, i = idx(tr, t), w = [];
@@ -474,26 +494,25 @@ function rotAccAt(t){
 }
 function draw(force){
   if (!M || !map) return;
-  lay.clearLayers();
-  const p = at(M.track, s), own = css("--own"), pred = cfg.night ? "#b0306a" : "#e6007e", z = map.getZoom();
-  // traccia: tutta tratteggiata, la parte già fatta piena
-  const all = M.track.map(q => [q.lat, q.lon]), done = M.track.slice(0, p.i + 1).map(q => [q.lat, q.lon]).concat([[p.lat, p.lon]]);
-  L.polyline(all, { color: "#000", weight: 2, opacity: .35, dashArray: "4 6", interactive: false }).addTo(lay);
-  L.polyline(done, { color: "#000", weight: 4.5, opacity: .45, interactive: false }).addTo(lay);
-  L.polyline(done, { color: own, weight: 2.5, opacity: .95, interactive: false }).addTo(lay);
+  const p = at(M.track, s), own = PAL.own, pred = cfg.night ? "#b0306a" : "#e6007e", z = map.getZoom();
+  // traccia: tutta tratteggiata (disegnata una volta per manovra), la parte già fatta piena
+  if (!G.trkAll || G.trkAll._m !== M){ shp("trkAll", "pl", M.track.map(q => [q.lat, q.lon]), { color: "#000", weight: 2, opacity: .35, dashArray: "4 6" })._m = M; } else used.add("trkAll");
+  const done = []; for (let k = 0; k <= p.i; k++) done.push([M.track[k].lat, M.track[k].lon]); done.push([p.lat, p.lon]);
+  shp("trkD1", "pl", done, { color: "#000", weight: 4.5, opacity: .45 });
+  shp("trkD2", "pl", done, { color: own, weight: 2.5, opacity: .95 });
   const vecM = cfg.repVec * 60;
   // altre navi
   vis = [];
   for (const o of M.oth){
     const q = otherAt(o, s); if (!q) continue;
     const d = o.d || { loa: o.type === 52 ? 30 : o.type === 50 ? 15 : 60, beam: o.type === 52 ? 10 : o.type === 50 ? 5 : 12, bow: o.type === 52 ? 20 : 10, off: 0 };
-    const h = hullOf(q, d), c = colOf(o);
+    const h = hullOf(q, d), c = colOf(o), k = "o" + o.mmsi;
     vis.push({ o, q, h, d });
-    L.polygon(h, { color: "#000", weight: 3, opacity: .5, fill: false, interactive: false }).addTo(lay);
-    L.polygon(h, { color: c, weight: 1.5, fillColor: c, fillOpacity: .45, interactive: false }).addTo(lay);
-    if (vecM > 0 && (q.sog || 0) > 0.5 && q.cog != null){ const m = q.sog / KN * vecM; L.polyline([[q.lat, q.lon], offset(q.lat, q.lon, m * Math.sin(q.cog * D2R), m * Math.cos(q.cog * D2R))], { color: c, weight: 1.8, interactive: false }).addTo(lay); }
+    shp(k + "a", "pg", h, { color: "#000", weight: 3, opacity: .5, fill: false });
+    shp(k + "b", "pg", h, { color: c, weight: 1.5, fillColor: c, fillOpacity: .45 });
+    if (vecM > 0 && (q.sog || 0) > 0.5 && q.cog != null){ const m = q.sog / KN * vecM; shp(k + "v", "pl", [[q.lat, q.lon], offset(q.lat, q.lon, m * Math.sin(q.cog * D2R), m * Math.cos(q.cog * D2R))], { color: c, weight: 1.8 }); }
     if (z >= 15 && o.name && (o.type === 52 || o.type === 50 || z >= 16.5))
-      L.marker([q.lat, q.lon], { interactive: false, icon: L.divIcon({ className: "lbl", html: `<span style="transform:translate(10px,-50%)">${esc(o.name)}${(q.sog || 0) > 0.3 ? " " + q.sog.toFixed(1) + " kn" : ""}</span>`, iconSize: null }) }).addTo(lay);
+      lbl(k + "l", [q.lat, q.lon], "lbl", `<span style="transform:translate(10px,-50%)">${esc(o.name)}${(q.sog || 0) > 0.3 ? " " + q.sog.toFixed(1) + " kn" : ""}</span>`);
   }
   // previsione: la nave avanza su COG/SOG e ruota con la ROT di quel momento (con la tendenza, se attiva), per i minuti scelti
   const sog = p.sog || 0, rot = p.r || 0, T = Math.round(cfg.repPred * 60);
@@ -510,23 +529,23 @@ function draw(force){
     const rMax = Math.max(Math.abs(rot), Math.abs(rotT));
     const step = Math.max(1, Math.min(30, Math.floor(Math.min(M.d.loa / 6 / Math.max(sog / KN, 0.01), 2 / Math.max(rMax / 60, 0.001)))));
     const rings = []; for (let t = 0; t <= T; t += step) rings.push([hullOf(fut[t], M.d)]); if (T % step) rings.push([hullOf(fut[T], M.d)]);
-    L.polygon(rings.slice(0, 400), { stroke: false, fillColor: pred, fillOpacity: .13, fillRule: "nonzero", interactive: false }).addTo(lay);
-    if (sog > 0.3){ L.polyline(path, { color: "#000", weight: 3.3, opacity: .4, interactive: false }).addTo(lay); L.polyline(path, { color: pred, weight: 1.3, interactive: false }).addTo(lay); }
+    shp("prS", "pg", rings.slice(0, 400), { stroke: false, fillColor: pred, fillOpacity: .13, fillRule: "nonzero" });
+    if (sog > 0.3){ shp("prP1", "pl", path, { color: "#000", weight: 3.3, opacity: .4 }); shp("prP2", "pl", path, { color: pred, weight: 1.3 }); }
     const end = hullOf(fut[T], M.d);
-    L.polygon(end, { color: "#000", weight: 3.8, opacity: .4, fill: false, interactive: false }).addTo(lay);
-    L.polygon(end, { color: pred, weight: 1.8, fill: false, interactive: false }).addTo(lay);
+    shp("prE1", "pg", end, { color: "#000", weight: 3.8, opacity: .4, fill: false });
+    shp("prE2", "pg", end, { color: pred, weight: 1.8, fill: false });
   }
   // nave in manovra
   ownHull = hullOf(p, M.d); ownP = p;
-  L.polygon(ownHull, { color: "#000", weight: 3.5, opacity: .55, fill: false, interactive: false }).addTo(lay);
-  L.polygon(ownHull, { color: "#1c1f24", weight: 1.6, fillColor: own, fillOpacity: .9, interactive: false }).addTo(lay);
-  const ah = shipPt(p.lat, p.lon, p.hdg, -M.d.off, M.d.bow + Math.max(M.d.loa * 0.6, 120));
-  L.polyline([shipPt(p.lat, p.lon, p.hdg, -M.d.off, M.d.bow), ah], { color: "#1c1f24", weight: 1.2, interactive: false }).addTo(lay);
-  if (vecM > 0 && sog > 0.3 && p.cog != null){ const m = sog / KN * vecM; L.polyline([[p.lat, p.lon], offset(p.lat, p.lon, m * Math.sin(p.cog * D2R), m * Math.cos(p.cog * D2R))], { color: own, weight: 2.5, dashArray: "2 4", interactive: false }).addTo(lay); }
+  shp("own1", "pg", ownHull, { color: "#000", weight: 3.5, opacity: .55, fill: false });
+  shp("own2", "pg", ownHull, { color: "#1c1f24", weight: 1.6, fillColor: own, fillOpacity: .9 });
+  shp("ownH", "pl", [shipPt(p.lat, p.lon, p.hdg, -M.d.off, M.d.bow), shipPt(p.lat, p.lon, p.hdg, -M.d.off, M.d.bow + Math.max(M.d.loa * 0.6, 120))], { color: "#1c1f24", weight: 1.2 });
+  if (vecM > 0 && sog > 0.3 && p.cog != null){ const m = sog / KN * vecM; shp("ownV", "pl", [[p.lat, p.lon], offset(p.lat, p.lon, m * Math.sin(p.cog * D2R), m * Math.cos(p.cog * D2R))], { color: own, weight: 2.5, dashArray: "2 4" }); }
   // pallini e distanze (solo con ◎ acceso)
   const fr = frameN(M.d);
   for (const k of ORD) ptMk[k].setLatLng(shipPt(p.lat, p.lon, p.hdg, fr[k][0], fr[k][1]));
   updateDist(p);
+  pulisci();
   // numeri
   const cog = p.cog, hdg = p.hdg;
   $("dSog").innerHTML = (p.sog != null ? p.sog.toFixed(1) : "—") + "<small>kn</small>";
@@ -534,12 +553,12 @@ function draw(force){
   $("dHdg").innerHTML = Math.round(hdg).toString().padStart(3, "0") + "<small>°</small>";
   $("dRot").innerHTML = (p.r != null ? (p.r > 0 ? "+" : "") + p.r.toFixed(0) : "—") + "<small>°/m</small>";
   const rf = $("rotFill"), rr = Math.max(-1, Math.min(1, rot / 60));
-  rf.style.left = rr < 0 ? (50 + rr * 50) + "%" : "50%"; rf.style.width = Math.abs(rr) * 50 + "%"; rf.style.background = rr < 0 ? css("--prt") : css("--stb");
+  rf.style.left = rr < 0 ? (50 + rr * 50) + "%" : "50%"; rf.style.width = Math.abs(rr) * 50 + "%"; rf.style.background = rr < 0 ? PAL.prt : PAL.stb;
   // velocità longitudinale e trasversali di prua e poppa (antenna = punto di riferimento), dritta positivo
   if (p.sog != null){
     const v = p.sog / KN, a = ((cog != null ? cog : hdg) - hdg) * D2R, w = rot / 60 * D2R;
     const vl = v * Math.cos(a), vt = v * Math.sin(a), vb = vt + w * M.d.bow, vs = vt - w * (M.d.loa - M.d.bow);
-    const lat = x => { const k = x * KN; return Math.abs(k) < 0.05 ? "0.0" : `<span style="color:${k > 0 ? css("--stb") : css("--prt")}">${Math.abs(k).toFixed(1)}<small style="font-size:11px;margin-left:1px">${k > 0 ? "▶" : "◀"}</small></span>`; };
+    const lat = x => { const k = x * KN; return Math.abs(k) < 0.05 ? "0.0" : `<span style="color:${k > 0 ? PAL.stb : PAL.prt}">${Math.abs(k).toFixed(1)}<small style="font-size:11px;margin-left:1px">${k > 0 ? "▶" : "◀"}</small></span>`; };
     $("dL").innerHTML = (vl * KN).toFixed(1); $("dB").innerHTML = lat(vb); $("dS").innerHTML = lat(vs);
   } else { $("dL").textContent = $("dB").textContent = $("dS").textContent = "—"; }
   const dp = dist(RIF, [p.lat, p.lon]); $("dP").textContent = dp < 1852 ? Math.round(dp) + "m" : (dp / 1852).toFixed(1) + "nm";
@@ -650,27 +669,36 @@ function nearestOn(p, maxD, key, hdg){
 }
 // menu delle distanze (Scegli punto / Più vicino / riferimenti): si apre con DIST e si chiude con OK; le misure restano sulla carta
 const distMenu = on => { $("dist").classList.toggle("show", !!on); $("bDist").classList.toggle("on", !!on); };
-$("bDist").onclick = () => distMenu(!$("dist").classList.contains("show"));
+$("bDist").onclick = () => { distMenu(!$("dist").classList.contains("show")); $("distRows")._h = null; draw(); };
 $("bDistOk").onclick = () => distMenu(false);
 function updateDist(p){
   const on = !!cfg.repPts, rows = [];
   $("bDist").style.display = on ? "" : "none";
   if (!on){ distMenu(false); return; }
   const tq = targetLL();
-  if (tq) L.circleMarker(tq, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1, interactive: false }).addTo(lay);
+  if (tq) dot("tgt", tq, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1 });
+  // la ricerca del riferimento più vicino è il calcolo più pesante: durante il play si rifà ogni 120 ms
+  const adesso = performance.now(), ricalcola = !playing || adesso - (updateDist.t || 0) > 120;
+  if (ricalcola) updateDist.t = adesso;
+  updateDist.r = updateDist.r || {};
   for (const k of ORD){
     if (!sel.has(k) || picking) continue;
     const ll = ptMk[k].getLatLng(), a = [ll.lat, ll.lng];
     let q = null, name = "";
-    if (target){ q = tq; name = target.name; } else { const n = nearestOn(a, cfg.refMax, k, p.hdg); if (n){ q = n.q; name = n.f.name; } }
+    if (target){ q = tq; name = target.name; }
+    else {
+      let n = updateDist.r[k];
+      if (ricalcola || !n){ n = updateDist.r[k] = nearestOn(a, cfg.refMax, k, p.hdg) || { none: true }; }
+      if (!n.none){ q = n.q; name = n.f.name; }
+    }
     if (!q){ rows.push(`<div class="r"><span>${PTN[k]} → niente entro ${cfg.refMax} m</span></div>`); continue; }
     const d = dist(a, q);
-    L.polyline([a, q], { color: "#000", weight: 3.4, opacity: .4, interactive: false }).addTo(lay);
-    L.polyline([a, q], { color: "#ff8f00", weight: 1.6, interactive: false }).addTo(lay);
-    L.marker([(a[0] + q[0]) / 2, (a[1] + q[1]) / 2], { interactive: false, icon: L.divIcon({ className: "lbl o", html: `<span>${fmtD(d)}</span>`, iconSize: null }) }).addTo(lay);
+    shp("d1" + k, "pl", [a, q], { color: "#000", weight: 3.4, opacity: .4 });
+    shp("d2" + k, "pl", [a, q], { color: "#ff8f00", weight: 1.6 });
+    lbl("dl" + k, [(a[0] + q[0]) / 2, (a[1] + q[1]) / 2], "lbl o", `<span>${fmtD(d)}</span>`);
     rows.push(`<div class="r"><span>${PTN[k]} → ${esc(name)}</span><b>${fmtD(d)}</b></div>`);
   }
-  $("distRows").innerHTML = rows.join("");
+  if ($("dist").classList.contains("show")){ const h = rows.join(""); if ($("distRows")._h !== h){ $("distRows").innerHTML = h; $("distRows")._h = h; } }
   const msg = picking ? "Tocca la carta nel punto da cui misurare (su una nave, il punto la segue)." : !sel.size ? "Tocca i pallini sulla sagoma." : !feats.length && !mine.length && cfg.refMode !== "ships" ? featStatus() : "";
   $("distSt").textContent = msg; $("distSt").style.display = msg ? "" : "none";
 }
@@ -819,7 +847,7 @@ function grCursor(){
 }
 function scrub(e){ esciDiretta(); const r = gr.getBoundingClientRect(); s = Math.max(0, Math.min(dur, (e.clientX - r.left) / r.width * dur)); draw(); }
 let drag = false;
-$("grW").addEventListener("pointerdown", e => { drag = true; $("grW").setPointerCapture(e.pointerId); scrub(e); });
+$("grW").addEventListener("pointerdown", e => { drag = true; try { $("grW").setPointerCapture(e.pointerId); } catch(_){} scrub(e); });
 $("grW").addEventListener("pointermove", e => { if (drag) scrub(e); });
 $("grW").addEventListener("pointerup", () => { drag = false; });
 window.addEventListener("resize", () => { if (M){ grDraw(); draw(); } });
@@ -864,7 +892,7 @@ function loop(t){
     const dt = lastT ? Math.min((t - lastT) / 1000, 0.25) : 0;
     s += dt * cfg.repSpd;
     if (s >= dur){ s = dur; playing = false; $("play").textContent = "▶"; if (LIVE){ liveSegui = true; apriLive(false); } }
-    if (t - lastDraw > 45){ lastDraw = t; draw(); }
+    if (t - lastDraw > 32){ lastDraw = t; draw(); }
   }
   lastT = t; requestAnimationFrame(loop);
 }

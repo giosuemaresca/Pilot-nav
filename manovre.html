@@ -288,7 +288,7 @@ let map = null, osm, sat, sea;
 function initMap(){
   if (map) return;
   map = L.map("map", { zoomControl: false, maxZoom: 21, zoomSnap: 0.5, attributionControl: true, preferCanvas: true }).setView(RIF, 15);
-  window._rep = { map: () => map, pt: k => ptMk[k] && map.latLngToContainerPoint(ptMk[k].getLatLng()) };      // usato solo per le prove
+  window._rep = { map: () => map, pt: k => ptMk[k] && map.latLngToContainerPoint(ptMk[k].getLatLng()), nave: () => ownP };      // usato solo per le prove
   osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
   sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 21, maxNativeZoom: 19, attribution: "Esri World Imagery" });
   sea = L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 18, attribution: "© OpenSeaMap" });
@@ -355,42 +355,90 @@ async function apri(file){
   const b = L.latLngBounds(M.track.map(p => [p.lat, p.lon])); map.fitBounds(b, { padding: [20, 20], animate: false });
   setTimeout(() => { map.invalidateSize(); grDraw(); draw(true); }, 60);
 }
-/* ---------------- Monitora nave: stessa vista, in diretta (aggiornata ogni 3 s) ---------------- */
+/* ---------------- Monitora nave: stessa vista, in diretta ----------------
+   Come Pilot Nav in navigazione: tra un dato AIS e l'altro la nave avanza sulla curva data da SOG, COG e ROT,
+   la prora gira con la ROT, e quando arriva il dato nuovo la differenza si assorbe in mezzo secondo (niente scatti).
+   Dalla dashboard arrivano ogni secondo solo i dati nuovi. */
 const LIVE = DASH ? QS.get("live") : null;
-let liveSegui = true, liveTimer = null;
+let liveSegui = true, liveTimer = null, RAW = null, liveDal = 0, liveCorr = null, liveDisp = null, liveHdgF = null, liveLastT = 0, liveN = -1, liveBusy = false;
+const BTN_LIVE = `<button id="bLive" style="background:#00e676;color:#000;border:0;border-radius:6px;font-weight:800;padding:2px 8px">● torna in diretta</button>`;
+function liveBtn(){ $("tB").innerHTML = liveSegui ? `<span style="color:#00e676;font-weight:700">diretta</span>` : BTN_LIVE;
+  if ($("bLive")) $("bLive").onclick = () => { liveSegui = true; playing = false; $("play").textContent = "▶"; liveHdgF = null; liveBtn(); }; }
+function unisci(arr, nuovi){ let last = arr.length ? arr[arr.length - 1][0] : -Infinity; for (const q of nuovi) if (q[0] > last){ arr.push(q); last = q[0]; } }
 async function apriLive(primo){
-  let j = null;
+  if (liveBusy) return; liveBusy = true;
   try {
-    const r = await fetch("/api/live?mmsi=" + encodeURIComponent(LIVE), { cache: "no-store" });
-    if (r.status === 404){ if (primo){ $("title").textContent = "Nave non seguita"; $("lista").style.display = "flex"; $("replay").style.display = "none";
+    let r;
+    try { r = await fetch("/api/live?mmsi=" + encodeURIComponent(LIVE) + (RAW ? "&dal=" + liveDal : ""), { cache: "no-store" }); } catch(e){ return; }
+    if (r.status === 404){ if (!RAW){ $("title").textContent = "Nave non seguita"; $("lista").style.display = "flex"; $("replay").style.display = "none";
       $("rows").innerHTML = `<div id="msg">Questa nave non è nella zona seguita per le manovre (5 miglia dal porto di Civitavecchia, 6 miglia da R1, R2 e Ardea), oppure non è stata ancora sentita dall'AIS.</div>`; } return; }
     if (!r.ok) return;
-    j = await r.json();
-  } catch(e){ return; }
-  const prima = M, tAss = prima ? prima.t0 + s * 1000 : 0;
-  M = prepara(j); dur = M.track.length ? M.track[M.track.length - 1].s : 0;
-  dur = Math.max(dur, (M.t1 - M.t0) / 1000);
-  if (primo){
-    $("lista").style.display = "none"; $("replay").style.display = "flex";
-    initMap(); setTimeout(() => map.invalidateSize(), 50);
-    target = null; picking = false; playing = false; loadFeats();
-    $("title").textContent = (M.name || "MMSI " + M.mmsi) + " · in diretta";
-    RIF = M.rif || PUNTO1; $("kP").textContent = (M.porto || "CIV") === "CIV" && M.posto !== "SPM" ? "IMB." : (M.posto || "R1").slice(0, 5);
-    const b = L.latLngBounds(M.track.map(p => [p.lat, p.lon])); map.fitBounds(b, { padding: [20, 20], animate: false, maxZoom: 16 });
+    const j = await r.json();
+    if (!RAW || !j.agg){
+      const T0 = j.t0;
+      RAW = { base: j, track: j.track.map(q => [T0 + q[0] * 1000].concat(q.slice(1))), others: new Map() };
+      for (const o of j.others) RAW.others.set(o.mmsi, Object.assign({}, o, { pts: o.pts.map(x => [T0 + x[0] * 1000].concat(x.slice(1))) }));
+    } else {
+      unisci(RAW.track, j.track);
+      for (const o of j.others){ const e = RAW.others.get(o.mmsi); if (e) unisci(e.pts, o.pts); else RAW.others.set(o.mmsi, o); }
+      if (j.meteo) RAW.base.meteo = j.meteo; RAW.base.ultimo = j.ultimo; if (j.posto !== undefined) RAW.base.posto = j.posto;
+    }
+    liveDal = j.t1 - 15000;                                   // 15 s di sovrapposizione: i doppioni si scartano
+    const now = Date.now(), lim = now - 20 * 60000;
+    if (RAW.track.length > 1) RAW.track = RAW.track.filter((q, k, a) => q[0] >= lim || k === a.length - 1);
+    for (const [k, o] of RAW.others){ o.pts = o.pts.filter(x => x[0] >= lim - 8 * 60000); if (!o.pts.length) RAW.others.delete(k); }
+    if (!RAW.track.length) return;
+    const T0 = RAW.track[0][0];
+    const jj = Object.assign({}, RAW.base, { t0: T0, t1: now, track: RAW.track.map(q => [(q[0] - T0) / 1000].concat(q.slice(1))),
+      others: [...RAW.others.values()].map(o => Object.assign({}, o, { pts: o.pts.map(x => [(x[0] - T0) / 1000].concat(x.slice(1))) })) });
+    const nuovo = RAW.track.length !== liveN || (M && M.t0 !== T0);
+    liveN = RAW.track.length;
+    const tAss = M ? M.t0 + s * 1000 : 0;
+    M = prepara(jj); dur = Math.max(1, (now - T0) / 1000);
+    if (nuovo && liveDisp && liveSegui){                      // dato nuovo: la differenza dalla posizione stimata si assorbe in 0,5 s
+      const q = statoLive(true), d = dist(liveDisp, [q.lat, q.lon]);
+      liveCorr = d < 80 ? { dlat: liveDisp[0] - q.lat, dlon: liveDisp[1] - q.lon, t: now } : null;
+    }
+    if (!liveSegui) s = Math.max(0, Math.min(dur, (tAss - M.t0) / 1000));
+    if (primo || !RAW.inizio){
+      RAW.inizio = true;
+      $("lista").style.display = "none"; $("replay").style.display = "flex";
+      initMap(); setTimeout(() => map.invalidateSize(), 50);
+      resetG(); updateDist.r = {}; target = null; picking = false; playing = false; loadFeats();
+      $("title").textContent = (M.name || "MMSI " + M.mmsi) + " · in diretta";
+      RIF = M.rif || PUNTO1; $("kP").textContent = (M.porto || "CIV") === "CIV" && M.posto !== "SPM" ? "IMB." : (M.posto || "R1").slice(0, 5);
+      const b = L.latLngBounds(M.track.map(p => [p.lat, p.lon])); map.fitBounds(b, { padding: [20, 20], animate: false, maxZoom: 16 });
+      s = dur; liveBtn();
+      setTimeout(() => { map.invalidateSize(); grDraw(); draw(true); }, 60);
+    }
+    const d = M.d, eta = Math.round((now - (M.ultimo || now)) / 1000);
+    const wh = `<b style="color:#00e676">● IN DIRETTA</b> · ${d.loa}×${d.beam} m · dato AIS ${eta < 120 ? eta + " s" : Math.round(eta / 60) + " min"} fa <span style="color:var(--muted)">ⓘ</span>` +
+      `<span class="x"><br>${M.draught ? "pescaggio " + M.draught + " m · " : ""}${TIPO(M.type) ? TIPO(M.type) + " · " : ""}MMSI ${M.mmsi}${M.dest ? " · per " + esc(M.dest) : ""}<br>ultimi 20 minuti: trascina sul grafico per rivederli</span>`;
+    if ($("who")._h !== wh){ $("who").innerHTML = wh; $("who")._h = wh; }
+    metShow();
+    $("tA").textContent = hhmm(M.t0);
+    grDraw(); if (!liveSegui) draw();
+  } finally { liveBusy = false; }
+}
+// stato della nave adesso: ultimo dato AIS portato avanti sulla curva (SOG, COG, ROT), al massimo 60 s
+function statoLive(senzaCorr){
+  const Lp = M.track[M.track.length - 1], now = Date.now(), tL = M.t0 + Lp.s * 1000;
+  const dt = Math.min(Math.max((now - tL) / 1000, 0), 60), rot0 = Lp.r || 0, rot = Math.abs(rot0) < 1 ? 0 : rot0, sog = Lp.sog || 0;
+  let lat = Lp.lat, lon = Lp.lon, c = Lp.cog != null && sog > 0.3 ? Lp.cog : Lp.hdg;
+  if (sog > 0.3 && dt > 0){
+    const n = Math.ceil(dt / 0.25), h = dt / n;
+    for (let k = 0; k < n; k++){ c += rot / 60 * h; const m = sog / KN * h; [lat, lon] = offset(lat, lon, m * Math.sin(c * D2R), m * Math.cos(c * D2R)); }
   }
-  s = liveSegui ? dur : Math.max(0, Math.min(dur, (tAss - M.t0) / 1000));
-  const d = M.d, eta = Math.round((Date.now() - (M.ultimo || M.t1)) / 1000);
-  $("who").className = "pill" + ($("who").classList.contains("open") ? " open" : "");
-  $("who").innerHTML = `<b style="color:#00e676">● IN DIRETTA</b> · ${d.loa}×${d.beam} m · dato AIS ${eta < 120 ? eta + " s" : Math.round(eta / 60) + " min"} fa <span style="color:var(--muted)">ⓘ</span>` +
-    `<span class="x"><br>${M.draught ? "pescaggio " + M.draught + " m · " : ""}${TIPO(M.type) ? TIPO(M.type) + " · " : ""}MMSI ${M.mmsi}${M.dest ? " · per " + esc(M.dest) : ""}<br>ultimi 20 minuti: trascina sul grafico per rivederli</span>`;
-  metShow();
-  $("tA").textContent = hhmm(M.t0);
-  $("tB").innerHTML = liveSegui ? `<span style="color:#00e676;font-weight:700">diretta</span>` : `<button id="bLive" style="background:#00e676;color:#000;border:0;border-radius:6px;font-weight:800;padding:2px 8px">● torna in diretta</button>`;
-  if ($("bLive")) $("bLive").onclick = () => { liveSegui = true; playing = false; $("play").textContent = "▶"; apriLive(false); };
-  if (primo) setTimeout(() => { map.invalidateSize(); grDraw(); draw(true); }, 60); else { grDraw(); draw(); }
+  if (senzaCorr) return { lat, lon };
+  // prora: gira con la ROT e insegue la prora di bordo (portata avanti con la ROT, al massimo 20 s), senza salti
+  const hdgT = (Lp.hdg + rot / 60 * Math.min(dt, 20) + 360) % 360, dtF = liveLastT ? Math.min((now - liveLastT) / 1000, 0.5) : 0; liveLastT = now;
+  if (liveHdgF == null) liveHdgF = hdgT;
+  else { liveHdgF += rot / 60 * dtF; const e = ((hdgT - liveHdgF + 540) % 360) - 180; liveHdgF = (liveHdgF + e * (1 - Math.exp(-dtF / 0.7)) + 360) % 360; }
+  if (liveCorr){ const k = Math.exp(-(now - liveCorr.t) / 400); lat += liveCorr.dlat * k; lon += liveCorr.dlon * k; if (k < 0.01) liveCorr = null; }
+  return { lat, lon, hdg: liveHdgF, sog: Lp.sog, cog: Lp.cog != null ? (Lp.cog + (sog > 0.3 ? rot / 60 * dt : 0) + 360) % 360 : null, r: rot0, i: M.track.length - 1, gap: 0, eta: dt };
 }
 // toccando il grafico o i tasti del tempo si esce dalla diretta (si rivede il passato); "torna in diretta" la riprende
-function esciDiretta(){ if (LIVE && liveSegui){ liveSegui = false; $("tB").innerHTML = `<button id="bLive" style="background:#00e676;color:#000;border:0;border-radius:6px;font-weight:800;padding:2px 8px">● torna in diretta</button>`; $("bLive").onclick = () => { liveSegui = true; playing = false; $("play").textContent = "▶"; apriLive(false); }; } }
+function esciDiretta(){ if (LIVE && liveSegui){ liveSegui = false; liveBtn(); } }
 
 $("met").onclick = () => $("who").onclick();
 $("who").onclick = () => { $("who").classList.toggle("open"); $("met").classList.toggle("open"); };
@@ -456,6 +504,12 @@ function rotTra(a, b, f){
 // posizione di un'altra nave al tempo t: ferma = resta dov'è; in moto = sparisce se il dato è lontano più di 90 s
 function otherAt(o, t){
   const a = o.pts, first = a[0], lastP = a[a.length - 1];
+  if (LIVE && liveSegui && t > lastP.s && t - lastP.s <= 600){
+    if ((lastP.sog || 0) <= 0.5 || lastP.cog == null) return Object.assign({}, lastP);
+    if (t - lastP.s > 90) return null;
+    const m = lastP.sog / KN * (t - lastP.s), q = offset(lastP.lat, lastP.lon, m * Math.sin(lastP.cog * D2R), m * Math.cos(lastP.cog * D2R));
+    return Object.assign({}, lastP, { lat: q[0], lon: q[1] });
+  }
   if (t < first.s - (first.sog > 0.5 ? 90 : 600) || t > lastP.s + (lastP.sog > 0.5 ? 90 : 600)) return null;
   return at(a, t);
 }
@@ -494,7 +548,8 @@ function rotAccAt(t){
 }
 function draw(force){
   if (!M || !map) return;
-  const p = at(M.track, s), own = PAL.own, pred = cfg.night ? "#b0306a" : "#e6007e", z = map.getZoom();
+  const p = LIVE && liveSegui ? statoLive() : at(M.track, s), own = PAL.own, pred = cfg.night ? "#b0306a" : "#e6007e", z = map.getZoom();
+  if (LIVE && liveSegui) liveDisp = [p.lat, p.lon];
   // traccia: tutta tratteggiata (disegnata una volta per manovra), la parte già fatta piena
   if (!G.trkAll || G.trkAll._m !== M){ shp("trkAll", "pl", M.track.map(q => [q.lat, q.lon]), { color: "#000", weight: 2, opacity: .35, dashArray: "4 6" })._m = M; } else used.add("trkAll");
   const done = []; for (let k = 0; k <= p.i; k++) done.push([M.track[k].lat, M.track[k].lon]); done.push([p.lat, p.lon]);
@@ -563,6 +618,7 @@ function draw(force){
   } else { $("dL").textContent = $("dB").textContent = $("dS").textContent = "—"; }
   const dp = dist(RIF, [p.lat, p.lon]); $("dP").textContent = dp < 1852 ? Math.round(dp) + "m" : (dp / 1852).toFixed(1) + "nm";
   $("tNow").innerHTML = hhmmss(M.t0 + s * 1000) + ` · ${Math.floor(s / 60)}′${String(Math.floor(s % 60)).padStart(2, "0")}″` +
+    (p.eta > 15 ? ` <span style="color:#ffb74d;font-size:12px">· ultimo dato ${Math.round(p.eta)} s fa</span>` : "") +
     (p.gap > 20 ? ` <span style="color:#ffb74d;font-size:12px">· dati AIS ogni ${p.gap < 90 ? Math.round(p.gap) + " s" : Math.round(p.gap / 60) + " min"}</span>` : "");
   if (fol && !force) map.panTo([p.lat, p.lon], { animate: false });
   if (fol && force) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15.5), { animate: false });
@@ -883,7 +939,7 @@ document.querySelectorAll("#spd button").forEach(b => b.onclick = () => { cfg.re
 spdUi();
 $("play").onclick = () => { if (!M) return; if (LIVE){ esciDiretta(); if (s >= dur - 0.5) s = Math.max(0, dur - 120); } if (s >= dur) s = 0; playing = !playing; $("play").textContent = playing ? "❚❚" : "▶"; lastT = 0; };
 $("bBk").onclick = () => { esciDiretta(); s = Math.max(0, s - 30); draw(); };
-$("bFw").onclick = () => { s = Math.min(dur, s + 30); if (LIVE && s >= dur - 0.5){ liveSegui = true; apriLive(false); } draw(); };
+$("bFw").onclick = () => { s = Math.min(dur, s + 30); if (LIVE && s >= dur - 0.5){ liveSegui = true; liveHdgF = null; liveBtn(); } draw(); };
 $("bFol").onclick = () => { fol = !fol; $("bFol").classList.toggle("on", fol); draw(); };
 function hint(t){ $("hint").textContent = t; $("hint").style.display = t ? "" : "none"; }
 let lastT = 0;
@@ -891,8 +947,10 @@ function loop(t){
   if (playing && M){
     const dt = lastT ? Math.min((t - lastT) / 1000, 0.25) : 0;
     s += dt * cfg.repSpd;
-    if (s >= dur){ s = dur; playing = false; $("play").textContent = "▶"; if (LIVE){ liveSegui = true; apriLive(false); } }
+    if (s >= dur){ s = dur; playing = false; $("play").textContent = "▶"; if (LIVE){ liveSegui = true; liveHdgF = null; liveBtn(); } }
     if (t - lastDraw > 32){ lastDraw = t; draw(); }
+  } else if (LIVE && liveSegui && M && !document.hidden && t - lastDraw > 32){
+    lastDraw = t; dur = Math.max(1, (Date.now() - M.t0) / 1000); s = dur; draw();
   }
   lastT = t; requestAnimationFrame(loop);
 }
@@ -901,7 +959,7 @@ requestAnimationFrame(loop);
 look();
 if (LIVE){
   $("bRel").style.display = ""; $("bRel").textContent = "Chiudi"; $("title").textContent = "Caricamento…";
-  apriLive(true); liveTimer = setInterval(() => { if (!document.hidden) apriLive(false); }, 3000);
+  apriLive(true); liveTimer = setInterval(() => { if (!document.hidden) apriLive(false); }, 1000);
 } else carica().then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) apri(h); prepara_rif(); });
 // l'elenco e lo stato della registrazione si aggiornano da soli ogni 20 secondi (non durante un replay)
 setInterval(() => { if (!LIVE && $("lista").style.display !== "none" && !document.hidden){ const open = !!document.querySelector(".diag[open]"); carica().then(() => { if (open){ const d = document.querySelector(".diag"); if (d) d.open = true; } }); } }, 20000);

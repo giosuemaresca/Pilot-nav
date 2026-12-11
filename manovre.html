@@ -53,13 +53,39 @@ button:active{transform:scale(.93)}
 #data .lat{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
 #data .lat{overflow:hidden}
 #data .lat b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
-#mapw{position:relative;flex:1;min-height:0}
+#mapw{position:relative;flex:1;min-height:0;z-index:0}
 #map{position:absolute;inset:0;background:#aad3df}
 body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg) saturate(2.5)}
-.tools{position:absolute;right:6px;top:6px;z-index:600;display:flex;flex-direction:column;gap:6px}
+.tools{display:flex;flex-direction:column;gap:6px}
+#wTools{position:absolute;right:6px;top:6px;z-index:600;display:flex;align-items:flex-start}
+#info{display:flex;flex-direction:column;gap:4px}
+.drw>.tab{display:none}
+/* schermo intero: la carta occupa tutto; dati, menu, informazioni e barra del tempo escono dai bordi con le linguette */
+body.full .hdr{display:none}
+body.full #replay{position:relative}
+body.full .drw{transition:transform .25s ease}
+body.full .drw>.tab{display:flex;align-items:center;justify-content:center;background:rgba(16,24,33,.92);border:1px solid var(--line);color:var(--text);font-size:15px;font-weight:800;padding:0;flex:0 0 auto}
+body.full #wData{position:absolute;top:0;left:0;right:0;z-index:700;display:flex;flex-direction:column;align-items:center;transform:translateY(calc(-100% + 26px))}
+body.full #wData #data{align-self:stretch}
+body.full #wData .tab{width:64px;height:26px;border-radius:0 0 12px 12px;border-top:0}
+body.full.sd #wData{transform:none}
+body.full #wCtl{position:absolute;bottom:0;left:0;right:0;z-index:700;display:flex;flex-direction:column;align-items:center;transform:translateY(calc(100% - 26px))}
+body.full #wCtl #ctl{align-self:stretch}
+body.full #wCtl .tab{width:64px;height:26px;border-radius:12px 12px 0 0;border-bottom:0}
+body.full.sc #wCtl{transform:none}
+body.full #wTools{right:0;top:50%;margin-top:-150px;transform:translateX(calc(100% - 26px))}
+body.full #wTools .tab{width:26px;height:64px;border-radius:12px 0 0 12px;border-right:0;margin-top:110px}
+body.full #wTools .tools{background:rgba(11,17,24,.6);padding:6px;border-radius:12px 0 0 12px}
+body.full.st #wTools{transform:none}
+body.full #wInfo{position:absolute;left:0;top:50%;margin-top:-60px;z-index:600;display:flex;align-items:center;max-width:calc(100% - 40px);transform:translateX(calc(-100% + 26px))}
+body.full #wInfo .tab{width:26px;height:64px;border-radius:0 12px 12px 0;border-left:0}
+body.full #wInfo #info{padding-left:6px}
+body.full.si #wInfo{transform:none}
+body.full #wInfo #info .pill{max-width:calc(100vw - 50px)}
 .tools button{width:58px;height:40px;border-radius:11px;background:rgba(16,24,33,.92);border:1px solid var(--line);font-weight:800;font-size:11px;padding:0}
 .tools button.on{background:rgba(79,195,247,.2);border-color:var(--accent);color:var(--accent)}
-#info{position:absolute;left:6px;top:6px;right:72px;z-index:600;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#wInfo{position:absolute;left:6px;top:6px;right:72px;z-index:600;pointer-events:none}
+#wInfo>*{pointer-events:auto}
 .pill{align-self:flex-start;background:rgba(16,24,33,.9);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums;max-width:100%;pointer-events:auto}
 .pill b{font-size:13px}
 #who,#met{cursor:pointer}.pill .x{display:none}.pill.open .x{display:inline}
@@ -71,10 +97,8 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 #dist .r b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#ffb74d}
 #dist .st,#opt .st{font-size:11.5px;color:var(--muted);padding-top:3px;line-height:1.35}
 #dist .row{display:flex;gap:5px;margin-top:5px}
-#distHd{display:flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0;font-size:13px}
-#distHd span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px}
-#distHd i{font-style:normal;font-size:16px;color:var(--muted)}
-#dist.min{right:auto;max-width:calc(100% - 84px)}#dist.min #distBody{display:none}
+#dist.show{display:block!important}
+#bDistOk{width:100%;margin-top:6px;height:36px;border-radius:9px;background:var(--accent);color:#000;border:0;font-weight:800}
 #dist .row button{flex:1;background:var(--card);border:1px solid var(--line);border-radius:8px;height:32px;font-size:12px;font-weight:700;padding:0 4px;white-space:nowrap}
 #dist .row button#bDistX{flex:0 0 38px}
 #dist .row button.on{background:rgba(79,195,247,.2);border-color:var(--accent);color:var(--accent)}
@@ -119,7 +143,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 </div>
 
 <div id="replay">
-  <section id="data">
+  <div class="drw" id="wData"><section id="data">
     <div><div class="k">SOG</div><div class="v" id="dSog">—<small>kn</small></div></div>
     <div><div class="k">COG</div><div class="v" id="dCog">—<small>°</small></div></div>
     <div><div class="k">HDG</div><div class="v" id="dHdg">—<small>°</small></div></div>
@@ -129,23 +153,26 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
     <div class="lat"><span class="k">POPPA</span><b id="dS">—</b></div>
     <div class="lat"><span class="k" id="kP">IMB.</span><b id="dP">—</b></div>
     <div id="rotbar"><b></b><i id="rotFill"></i></div>
-  </section>
+  </section><button class="tab" data-p="sd" aria-label="Dati">▾</button></div>
   <div id="mapw">
     <div id="map"></div>
-    <div id="info">
+    <div class="drw" id="wInfo"><div id="info">
       <div class="pill" id="who"></div>
       <div class="pill" id="met" style="display:none"></div>
-    </div>
-    <div class="tools">
+    </div><button class="tab" data-p="si" aria-label="Informazioni">▸</button></div>
+    <div class="drw" id="wTools"><button class="tab" data-p="st" aria-label="Menu">◂</button><div class="tools">
       <button id="bFol" class="on">SEGUI</button>
       <button id="bPts" aria-label="Punti e distanze"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button id="bDist" style="display:none">DIST</button>
       <button id="bOpt">MIN</button>
       <button id="bSat">SAT</button>
       <button id="bNight">NOTTE</button>
-    </div>
+      <button id="bFull" aria-label="Schermo intero">⛶</button>
+    </div></div>
     <div id="hint"></div>
-    <div id="dist"><div id="distHd"><b>Distanze</b><span id="distSum"></span><i id="distTg">▾</i></div><div id="distBody"><div id="distRows"></div><div class="st" id="distSt"></div>
-      <div class="row"><button id="bPick">Scegli punto</button><button id="bNear" class="on">Più vicino</button><button id="bRef">Tutto</button><button id="bDistX">✕</button></div></div></div>
+    <div id="dist"><div id="distRows"></div><div class="st" id="distSt"></div>
+      <div class="row"><button id="bPick">Scegli punto</button><button id="bNear" class="on">Più vicino</button><button id="bRef">Tutto</button><button id="bDistX" aria-label="Togli le misure">✕</button></div>
+      <button id="bDistOk">OK</button></div>
     <div id="opt">
       <label>Previsione <span><input id="oPred" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
       <label>Vettori <span><input id="oVec" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
@@ -155,14 +182,14 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
       <button id="oClose">Chiudi</button>
     </div>
   </div>
-  <div id="ctl">
+  <div class="drw" id="wCtl"><button class="tab" data-p="sc" aria-label="Barra del tempo">▴</button><div id="ctl">
     <div id="grW"><canvas id="gr"></canvas></div>
     <div class="trow"><span id="tA"></span><b id="tNow">—</b><span id="tB"></span></div>
     <div class="brow">
       <button id="bBk">−30″</button><button id="play">▶</button><button id="bFw">+30″</button>
       <div class="spd" id="spd"></div>
     </div>
-  </div>
+  </div></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -173,7 +200,7 @@ const D2R = Math.PI / 180, KN = 1.943844;
 const $ = id => document.getElementById(id);
 const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const cfg = {}; try { Object.assign(cfg, JSON.parse(localStorage.getItem("pilotnav") || "{}")); } catch(e){}
-const saveCfg = () => { try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); Object.assign(all, { repDistMin: cfg.repDistMin, sat: cfg.sat, night: cfg.night, repSpd: cfg.repSpd, repPorto: cfg.repPorto, repPred: cfg.repPred, repVec: cfg.repVec, repTr: cfg.repTr, refMax: cfg.refMax, refMode: cfg.refMode, repPts: cfg.repPts }); localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){} };
+const saveCfg = () => { try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); Object.assign(all, { sat: cfg.sat, night: cfg.night, repSpd: cfg.repSpd, repPorto: cfg.repPorto, repPred: cfg.repPred, repVec: cfg.repVec, repTr: cfg.repTr, refMax: cfg.refMax, refMode: cfg.refMode, repPts: cfg.repPts }); localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){} };
 const PUNTO1 = [42 + 6.617 / 60, 11 + 45.196 / 60];          // lato sud dell'imboccatura
 let RIF = PUNTO1;
 const SPEEDS = [1, 2, 4, 8, 16, 32];
@@ -505,7 +532,7 @@ function applyPts(){
   distButtons(); draw();
 }
 $("bPts").onclick = () => { cfg.repPts = !cfg.repPts; saveCfg(); applyPts(); };
-$("bPick").onclick = () => { picking = !picking; distButtons(); draw(); };
+$("bPick").onclick = () => { picking = !picking; distButtons(); if (picking){ distMenu(false); hint("Tocca la carta nel punto da cui misurare"); } else hint(""); draw(); };
 $("bNear").onclick = () => { picking = false; target = null; distButtons(); draw(); };
 $("bRef").onclick = () => { cfg.refMode = { all: "marks", marks: "quays", quays: "ships", ships: "all" }[cfg.refMode] || "all"; saveCfg(); distButtons(); draw(); };
 $("bDistX").onclick = () => { sel.clear(); picking = false; target = null; ptStyle(); distButtons(); draw(); };
@@ -515,7 +542,7 @@ function tocco(e){
   const ll = [e.latlng.lat, e.latlng.lng];
   target = { ll, name: "punto scelto" };
   for (const v of vis){ const l2 = toLocal(v.q, ll); if (inPoly(l2, frame(v.d))){ target = { ship: v.o.mmsi, x: l2[0], y: l2[1], name: v.o.name || "MMSI " + v.o.mmsi }; break; } }
-  picking = false; distButtons(); draw();
+  picking = false; hint(""); distButtons(); draw();
 }
 function targetLL(){
   if (!target) return null;
@@ -577,14 +604,14 @@ function nearestOn(p, maxD, key, hdg){
   }
   return best && best.d <= maxD ? best : null;
 }
-$("distHd").onclick = () => { cfg.repDistMin = !cfg.repDistMin; saveCfg(); draw(); };
+// menu delle distanze (Scegli punto / Più vicino / riferimenti): si apre con DIST e si chiude con OK; le misure restano sulla carta
+const distMenu = on => { $("dist").classList.toggle("show", !!on); $("bDist").classList.toggle("on", !!on); };
+$("bDist").onclick = () => distMenu(!$("dist").classList.contains("show"));
+$("bDistOk").onclick = () => distMenu(false);
 function updateDist(p){
   const on = !!cfg.repPts, rows = [];
-  const minim = !!cfg.repDistMin && !picking;           // con "Scegli punto" il riquadro si riapre
-  $("dist").classList.toggle("min", minim); $("distTg").textContent = minim ? "▸" : "▾";
-  $("distSum").textContent = minim ? (sel.size ? sel.size + (sel.size === 1 ? " punto" : " punti") + " · tocca per aprire" : "tocca per aprire") : "tocca per chiudere";
-  $("dist").style.display = on && (sel.size || picking) ? "block" : "none";
-  if (!on) return;
+  $("bDist").style.display = on ? "" : "none";
+  if (!on){ distMenu(false); return; }
   const tq = targetLL();
   if (tq) L.circleMarker(tq, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1, interactive: false }).addTo(lay);
   for (const k of ORD){
@@ -728,6 +755,27 @@ $("grW").addEventListener("pointerdown", e => { drag = true; $("grW").setPointer
 $("grW").addEventListener("pointermove", e => { if (drag) scrub(e); });
 $("grW").addEventListener("pointerup", () => { drag = false; });
 window.addEventListener("resize", () => { if (M){ grDraw(); draw(); } });
+
+/* ---------------- schermo intero ---------------- */
+function full(on){
+  document.body.classList.toggle("full", on); $("bFull").classList.toggle("on", on);
+  ["sd", "sc", "st", "si"].forEach(c => document.body.classList.remove(c));
+  const el = document.documentElement;
+  try {
+    if (on && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
+    else if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  } catch(e){}
+  setTimeout(() => { if (map) map.invalidateSize(); grDraw(); draw(); }, 300);
+}
+$("bFull").onclick = () => full(!document.body.classList.contains("full"));
+document.querySelectorAll(".drw>.tab").forEach(t => t.onclick = () => {
+  const c = t.dataset.p, on = !document.body.classList.contains(c);
+  document.body.classList.toggle(c, on);
+  t.textContent = { sd: on ? "▴" : "▾", sc: on ? "▾" : "▴", st: on ? "▸" : "◂", si: on ? "◂" : "▸" }[c];
+  if (c === "sc") setTimeout(() => { grDraw(); grCursor(); }, 280);
+});
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("full")) full(false); });
+$("bRel").addEventListener("click", () => full(false));
 
 /* ---------------- comandi ---------------- */
 $("spd").innerHTML = SPEEDS.map(v => `<button data-v="${v}">${v}×</button>`).join("");

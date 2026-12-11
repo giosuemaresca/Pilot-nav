@@ -58,9 +58,24 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 .pill{align-self:flex-start;background:rgba(16,24,33,.9);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums;max-width:100%;pointer-events:auto}
 .pill b{font-size:13px}
 #who,#met{cursor:pointer}.pill .x{display:none}.pill.open .x{display:inline}
-#near .r{display:flex;justify-content:space-between;gap:10px}
-#near .r b{font-size:16px}
-#meas .r{display:flex;justify-content:space-between;gap:10px}#meas .r b{font-size:16px;color:#ffd54f}
+.lbl.o span{background:#ff8f00;color:#fff;font-weight:800;font-size:12px;border:1px solid rgba(0,0,0,.35)}
+.tools button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;display:block;margin:auto}
+#dist{position:absolute;left:6px;right:72px;bottom:22px;z-index:620;background:rgba(16,24,33,.9);border:1px solid var(--line);border-radius:12px;padding:4px 8px;display:none;font-size:12px;max-height:38%;overflow:auto}
+#dist .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}
+#dist .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#dist .r b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#ffb74d}
+#dist .st,#opt .st{font-size:11.5px;color:var(--muted);padding-top:3px;line-height:1.35}
+#dist .row{display:flex;gap:5px;margin-top:5px}
+#dist .row button{flex:1;background:var(--card);border:1px solid var(--line);border-radius:8px;height:32px;font-size:12px;font-weight:700;padding:0 4px;white-space:nowrap}
+#dist .row button#bDistX{flex:0 0 38px}
+#dist .row button.on{background:rgba(79,195,247,.2);border-color:var(--accent);color:var(--accent)}
+#opt{position:absolute;right:72px;top:6px;z-index:640;width:min(290px,calc(100% - 84px));background:rgba(16,24,33,.97);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:none;flex-direction:column;gap:2px;font-size:14px}
+#opt.show{display:flex}
+#opt label{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+#opt input[type=number],#opt select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px;font-size:16px;width:64px;text-align:right}
+#opt select{width:auto}
+#opt button{margin-top:6px;height:38px;border-radius:9px;background:var(--accent);color:#000;border:0;font-weight:800}
+.ptm{cursor:pointer}
 #hint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:650;background:#ffd54f;color:#000;font-weight:700;font-size:13px;padding:7px 12px;border-radius:10px;display:none;white-space:nowrap}
 #ctl{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom) * 0)}
 #grW{position:relative;height:64px;touch-action:none}
@@ -110,17 +125,25 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
     <div id="info">
       <div class="pill" id="who"></div>
       <div class="pill" id="met" style="display:none"></div>
-      <div class="pill" id="near" style="display:none"></div>
-      <div class="pill" id="meas" style="display:none"></div>
     </div>
     <div class="tools">
       <button id="bFol" class="on">SEGUI</button>
-      <button id="bMis">MISURA</button>
-      <button id="bClr" style="display:none">✕</button>
+      <button id="bPts" aria-label="Punti e distanze"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button id="bOpt">MIN</button>
       <button id="bSat">SAT</button>
       <button id="bNight">NOTTE</button>
     </div>
     <div id="hint"></div>
+    <div id="dist"><div id="distRows"></div><div class="st" id="distSt"></div>
+      <div class="row"><button id="bPick">Scegli punto</button><button id="bNear" class="on">Più vicino</button><button id="bRef">Tutto</button><button id="bDistX">✕</button></div></div>
+    <div id="opt">
+      <label>Previsione <span><input id="oPred" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
+      <label>Vettori <span><input id="oVec" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
+      <label>Previsione con tendenza ROT <input id="oTr" type="checkbox"></label>
+      <label>Riferimenti entro <select id="oRef"><option value="200">200 m</option><option value="500">500 m</option><option value="1000">1000 m</option><option value="2000">2000 m</option></select></label>
+      <div class="st">0 = spento. La previsione disegna il "binario" della nave per i minuti scelti, da SOG, COG e ROT di quel momento; i vettori sono la rotta sul fondo di tutte le navi per i minuti scelti.</div>
+      <button id="oClose">Chiudi</button>
+    </div>
   </div>
   <div id="ctl">
     <div id="grW"><canvas id="gr"></canvas></div>
@@ -140,7 +163,7 @@ const D2R = Math.PI / 180, KN = 1.943844;
 const $ = id => document.getElementById(id);
 const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const cfg = {}; try { Object.assign(cfg, JSON.parse(localStorage.getItem("pilotnav") || "{}")); } catch(e){}
-const saveCfg = () => { try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); Object.assign(all, { sat: cfg.sat, night: cfg.night, repSpd: cfg.repSpd, repPorto: cfg.repPorto }); localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){} };
+const saveCfg = () => { try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); Object.assign(all, { sat: cfg.sat, night: cfg.night, repSpd: cfg.repSpd, repPorto: cfg.repPorto, repPred: cfg.repPred, repVec: cfg.repVec, repTr: cfg.repTr, refMax: cfg.refMax, refMode: cfg.refMode, repPts: cfg.repPts }); localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){} };
 const PUNTO1 = [42 + 6.617 / 60, 11 + 45.196 / 60];          // lato sud dell'imboccatura
 let RIF = PUNTO1;
 const SPEEDS = [1, 2, 4, 8, 16, 32];
@@ -212,6 +235,8 @@ function initMap(){
   map.on("click", tocco);
   map.on("zoomend", () => draw());
   lay = L.layerGroup().addTo(map);
+  refLayer = L.layerGroup();
+  initPts();
 }
 $("bSat").onclick = () => { cfg.sat = !cfg.sat; saveCfg(); map.removeLayer(cfg.sat ? osm : sat); (cfg.sat ? sat : osm).addTo(map); sea.bringToFront(); look(); };
 $("bNight").onclick = () => { cfg.night = !cfg.night; saveCfg(); look(); };
@@ -224,26 +249,25 @@ function dist(a, b){ const v = en(a, b); return Math.hypot(v[0], v[1]); }
 function dims(d){ const [A, B, C, Dd] = d || []; return A + B > 0 && C + Dd > 0 ? { loa: A + B, beam: C + Dd, bow: A, off: C - (C + Dd) / 2 } : null; }
 // punto della nave: x verso dritta, y verso prua (m, rispetto all'antenna)
 function shipPt(lat, lon, hdg, x, y){ const h = hdg * D2R; return offset(lat, lon, x * Math.cos(h) + y * Math.sin(h), -x * Math.sin(h) + y * Math.cos(h)); }
-function frame(d){
+const PTN = { PR: "Prua", MD: "Mascone dr.", MS: "Mascone sin.", GD: "Giardinetto dr.", GS: "Giardinetto sin.", PP: "Poppa" };
+// punti della sagoma (come in Pilot Nav): x verso dritta, y verso prua, rispetto all'antenna AIS
+function frameN(d){
   const B = d.beam, yb = d.bow, ys = d.bow - d.loa, xo = -d.off, tp = Math.min(d.loa * 0.15, B * 1.6);
-  return [[xo, yb], [xo + B / 2, yb - tp], [xo + B / 2, ys], [xo - B / 2, ys], [xo - B / 2, yb - tp]];
+  return { PR: [xo, yb], MD: [xo + B / 2, yb - tp], GD: [xo + B / 2, ys], PP: [xo, ys], GS: [xo - B / 2, ys], MS: [xo - B / 2, yb - tp] };
 }
+const ORD = ["PR", "MD", "GD", "PP", "GS", "MS"];
+const frame = d => { const f = frameN(d); return ORD.map(k => f[k]); };
 const hullOf = (p, d) => frame(d).map(([x, y]) => shipPt(p.lat, p.lon, p.hdg, x, y));
 function toLocal(p, ll){ const [e, n] = en([p.lat, p.lon], ll), h = p.hdg * D2R; return [e * Math.cos(h) - n * Math.sin(h), e * Math.sin(h) + n * Math.cos(h)]; }
 function inPoly(pt, poly){ let ins = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++){ const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) ins = !ins; } return ins; }
-function segPt(p, a, b){ const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; let t = L2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t)); return [a[0] + t * dx, a[1] + t * dy]; }
-// distanza minima tra due sagome (in metri, piano locale) e i due punti più vicini
-function polyDist(P, Q){
-  let best = { d: Infinity };
-  const test = (A, B, swap) => { for (const p of A) for (let i = 0; i < B.length; i++){ const q = segPt(p, B[i], B[(i + 1) % B.length]), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best.d) best = swap ? { d, a: q, b: p } : { d, a: p, b: q }; } };
-  test(P, Q, false); test(Q, P, true);
-  if (P.some(p => inPoly(p, Q)) || Q.some(q => inPoly(q, P))) best.d = 0;
-  return best;
-}
 const fmtD = d => d < 1000 ? Math.round(d) + " m" : (d / 1852).toFixed(2) + " nm";
 
 /* ---------------- manovra ---------------- */
-let M = null, s = 0, dur = 0, playing = false, fol = true, lay = null, misure = [], misuraOn = false, pendente = null;
+let M = null, s = 0, dur = 0, playing = false, fol = true, lay = null;
+if (cfg.repPred == null || !(cfg.repPred >= 0)) cfg.repPred = 3;
+if (cfg.repVec == null || !(cfg.repVec >= 0)) cfg.repVec = 2;
+if (!cfg.refMax) cfg.refMax = 500;
+if (!cfg.refMode) cfg.refMode = "all";
 async function apri(file){
   $("lista").style.display = "none"; $("replay").style.display = "flex"; $("bRel").style.display = "";
   $("title").textContent = "Caricamento…";
@@ -254,7 +278,7 @@ async function apri(file){
     M = prepara(await r.json());
   } catch(e){ $("title").textContent = "Manovra non disponibile"; return; }
   history.replaceState(null, "", "#" + encodeURIComponent(file));
-  s = 0; dur = M.track[M.track.length - 1].s; misure = []; pendente = null; playing = false; $("play").textContent = "▶";
+  s = 0; dur = M.track[M.track.length - 1].s; target = null; picking = false; playing = false; loadFeats(); $("play").textContent = "▶";
   $("title").textContent = (M.name || "MMSI " + M.mmsi);
   const d = M.d;
   $("who").className = "pill";
@@ -333,18 +357,28 @@ function otherAt(o, t){
 const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
 const colOf = o => o.type === 52 || o.type === 31 || o.type === 32 ? css("--tug") : o.type === 50 ? css("--pil") : css("--oth");
 let lastDraw = 0;
+// ROT del tracciato attorno all'istante t (per la tendenza della previsione): pendenza in °/min al secondo, ultimi 20 s
+function rotAccAt(t){
+  const tr = M.track, i = idx(tr, t), w = [];
+  for (let k = i; k >= 0 && t - tr[k].s <= 20; k--) if (tr[k].r != null) w.push(tr[k]);
+  if (w.length < 4 || w[0].s - w[w.length - 1].s < 8) return 0;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0; const n = w.length, t0 = w[n - 1].s;
+  for (const x of w){ const tx = x.s - t0; sx += tx; sy += x.r; sxx += tx * tx; sxy += tx * x.r; }
+  const den = n * sxx - sx * sx, acc = den > 0 ? (n * sxy - sx * sy) / den : 0;
+  return Math.abs(acc) < 0.05 ? 0 : Math.max(-1.5, Math.min(1.5, acc));
+}
 function draw(force){
   if (!M || !map) return;
   lay.clearLayers();
-  const p = at(M.track, s), own = css("--own"), z = map.getZoom();
+  const p = at(M.track, s), own = css("--own"), pred = cfg.night ? "#b0306a" : "#e6007e", z = map.getZoom();
   // traccia: tutta tratteggiata, la parte già fatta piena
   const all = M.track.map(q => [q.lat, q.lon]), done = M.track.slice(0, p.i + 1).map(q => [q.lat, q.lon]).concat([[p.lat, p.lon]]);
   L.polyline(all, { color: "#000", weight: 2, opacity: .35, dashArray: "4 6", interactive: false }).addTo(lay);
   L.polyline(done, { color: "#000", weight: 4.5, opacity: .45, interactive: false }).addTo(lay);
   L.polyline(done, { color: own, weight: 2.5, opacity: .95, interactive: false }).addTo(lay);
+  const vecM = cfg.repVec * 60;
   // altre navi
-  const ownHull = hullOf(p, M.d), ownLoc = ownHull.map(ll => en([p.lat, p.lon], ll)), vicine = [];
-  const vis = [];
+  vis = [];
   for (const o of M.oth){
     const q = otherAt(o, s); if (!q) continue;
     const d = o.d || { loa: o.type === 52 ? 30 : o.type === 50 ? 15 : 60, beam: o.type === 52 ? 10 : o.type === 50 ? 5 : 12, bow: o.type === 52 ? 20 : 10, off: 0 };
@@ -352,62 +386,53 @@ function draw(force){
     vis.push({ o, q, h, d });
     L.polygon(h, { color: "#000", weight: 3, opacity: .5, fill: false, interactive: false }).addTo(lay);
     L.polygon(h, { color: c, weight: 1.5, fillColor: c, fillOpacity: .45, interactive: false }).addTo(lay);
-    if ((q.sog || 0) > 0.5 && q.cog != null){ const m = q.sog / KN * 60; L.polyline([[q.lat, q.lon], offset(q.lat, q.lon, m * Math.sin(q.cog * D2R), m * Math.cos(q.cog * D2R))], { color: c, weight: 1.5, interactive: false }).addTo(lay); }
+    if (vecM > 0 && (q.sog || 0) > 0.5 && q.cog != null){ const m = q.sog / KN * vecM; L.polyline([[q.lat, q.lon], offset(q.lat, q.lon, m * Math.sin(q.cog * D2R), m * Math.cos(q.cog * D2R))], { color: c, weight: 1.8, interactive: false }).addTo(lay); }
     if (z >= 15 && o.name && (o.type === 52 || o.type === 50 || z >= 16.5))
       L.marker([q.lat, q.lon], { interactive: false, icon: L.divIcon({ className: "lbl", html: `<span style="transform:translate(10px,-50%)">${esc(o.name)}${(q.sog || 0) > 0.3 ? " " + q.sog.toFixed(1) + " kn" : ""}</span>`, iconSize: null }) }).addTo(lay);
-    const pd = polyDist(ownLoc, h.map(ll => en([p.lat, p.lon], ll)));
-    vicine.push({ o, d: pd.d, a: pd.a, b: pd.b });
+  }
+  // previsione: la nave avanza su COG/SOG e ruota con la ROT di quel momento (con la tendenza, se attiva), per i minuti scelti
+  const sog = p.sog || 0, rot = p.r || 0, T = Math.round(cfg.repPred * 60);
+  if (T > 0 && (sog > 0.3 || Math.abs(rot) >= 1)){
+    const acc = cfg.repTr !== false ? rotAccAt(s) : 0, tau = 30, rotT = acc ? Math.max(-90, Math.min(90, rot + acc * tau)) : rot;
+    let pl = p.lat, po = p.lon, c = p.cog != null && sog > 0.3 ? p.cog : p.hdg, h = p.hdg;
+    const path = [[pl, po]], fut = [{ lat: pl, lon: po, hdg: h }];
+    for (let t = 1; t <= T; t++){
+      const rt = acc ? rotT + (rot - rotT) * Math.exp(-(t - 0.5) / tau) : rot;
+      c += rt / 60; h += rt / 60;
+      const m = sog / KN; [pl, po] = offset(pl, po, m * Math.sin(c * D2R), m * Math.cos(c * D2R));
+      path.push([pl, po]); fut.push({ lat: pl, lon: po, hdg: h });
+    }
+    const rMax = Math.max(Math.abs(rot), Math.abs(rotT));
+    const step = Math.max(1, Math.min(30, Math.floor(Math.min(M.d.loa / 6 / Math.max(sog / KN, 0.01), 2 / Math.max(rMax / 60, 0.001)))));
+    const rings = []; for (let t = 0; t <= T; t += step) rings.push([hullOf(fut[t], M.d)]); if (T % step) rings.push([hullOf(fut[T], M.d)]);
+    L.polygon(rings.slice(0, 400), { stroke: false, fillColor: pred, fillOpacity: .13, fillRule: "nonzero", interactive: false }).addTo(lay);
+    if (sog > 0.3){ L.polyline(path, { color: "#000", weight: 3.3, opacity: .4, interactive: false }).addTo(lay); L.polyline(path, { color: pred, weight: 1.3, interactive: false }).addTo(lay); }
+    const end = hullOf(fut[T], M.d);
+    L.polygon(end, { color: "#000", weight: 3.8, opacity: .4, fill: false, interactive: false }).addTo(lay);
+    L.polygon(end, { color: pred, weight: 1.8, fill: false, interactive: false }).addTo(lay);
   }
   // nave in manovra
+  ownHull = hullOf(p, M.d); ownP = p;
   L.polygon(ownHull, { color: "#000", weight: 3.5, opacity: .55, fill: false, interactive: false }).addTo(lay);
   L.polygon(ownHull, { color: "#1c1f24", weight: 1.6, fillColor: own, fillOpacity: .9, interactive: false }).addTo(lay);
   const ah = shipPt(p.lat, p.lon, p.hdg, -M.d.off, M.d.bow + Math.max(M.d.loa * 0.6, 120));
   L.polyline([shipPt(p.lat, p.lon, p.hdg, -M.d.off, M.d.bow), ah], { color: "#1c1f24", weight: 1.2, interactive: false }).addTo(lay);
-  if ((p.sog || 0) > 0.3 && p.cog != null){ const m = p.sog / KN * 60; L.polyline([[p.lat, p.lon], offset(p.lat, p.lon, m * Math.sin(p.cog * D2R), m * Math.cos(p.cog * D2R))], { color: own, weight: 2.5, dashArray: "2 4", interactive: false }).addTo(lay); }
-  // distanze minime dalle navi vicine (le 2 più vicine entro 300 m)
-  vicine.sort((a, b) => a.d - b.d);
-  const top = vicine.filter(v => v.d < 300).slice(0, 2);
-  for (const v of top){
-    if (v.d > 0){
-      const A = offset(p.lat, p.lon, v.a[0], v.a[1]), B = offset(p.lat, p.lon, v.b[0], v.b[1]);
-      L.polyline([A, B], { color: "#fff", weight: 3.5, opacity: .7, interactive: false }).addTo(lay);
-      L.polyline([A, B], { color: "#000", weight: 1.5, dashArray: "4 3", interactive: false }).addTo(lay);
-      L.marker([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], { interactive: false, icon: L.divIcon({ className: "lbl n", html: `<span>${Math.round(v.d)} m</span>`, iconSize: null }) }).addTo(lay);
-    }
-  }
-  $("near").style.display = top.length ? "" : "none";
-  $("near").innerHTML = top.map(v => `<div class="r"><span>${esc(v.o.name || "MMSI " + v.o.mmsi)}</span><b>${v.d === 0 ? "a contatto" : Math.round(v.d) + " m"}</b></div>`).join("");
-  // misure: punti fissi sulla carta o agganciati a una nave (si muovono con lei)
-  const pos = m => {
-    if (!m.ship) return m.ll;
-    if (m.ship === "own") return shipPt(p.lat, p.lon, p.hdg, m.x, m.y);
-    const v = vis.find(v => v.o.mmsi === m.ship); return v ? shipPt(v.q.lat, v.q.lon, v.q.hdg, m.x, m.y) : null;
-  };
-  const rows = [];
-  misure.forEach((ms, k) => {
-    const A = pos(ms[0]), B = ms[1] ? pos(ms[1]) : null;
-    if (A) L.circleMarker(A, { radius: 5, color: "#000", weight: 2, fillColor: "#ffd54f", fillOpacity: 1, interactive: false }).addTo(lay);
-    if (A && B){
-      L.circleMarker(B, { radius: 5, color: "#000", weight: 2, fillColor: "#ffd54f", fillOpacity: 1, interactive: false }).addTo(lay);
-      L.polyline([A, B], { color: "#000", weight: 4, opacity: .5, interactive: false }).addTo(lay);
-      L.polyline([A, B], { color: "#ffd54f", weight: 2, interactive: false }).addTo(lay);
-      const d = dist(A, B);
-      L.marker([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], { interactive: false, icon: L.divIcon({ className: "lbl m", html: `<span>${fmtD(d)}</span>`, iconSize: null }) }).addTo(lay);
-      rows.push(`<div class="r"><span>Misura ${k + 1}${ms[0].ship || ms[1].ship ? " (segue la nave)" : ""}</span><b>${fmtD(d)}</b></div>`);
-    }
-  });
-  $("meas").style.display = rows.length ? "" : "none"; $("meas").innerHTML = rows.join("");
+  if (vecM > 0 && sog > 0.3 && p.cog != null){ const m = sog / KN * vecM; L.polyline([[p.lat, p.lon], offset(p.lat, p.lon, m * Math.sin(p.cog * D2R), m * Math.cos(p.cog * D2R))], { color: own, weight: 2.5, dashArray: "2 4", interactive: false }).addTo(lay); }
+  // pallini e distanze (solo con ◎ acceso)
+  const fr = frameN(M.d);
+  for (const k of ORD) ptMk[k].setLatLng(shipPt(p.lat, p.lon, p.hdg, fr[k][0], fr[k][1]));
+  updateDist(p);
   // numeri
-  const sog = p.sog, cog = p.cog, hdg = p.hdg, rot = p.r;
-  $("dSog").innerHTML = (sog != null ? sog.toFixed(1) : "—") + "<small>kn</small>";
+  const cog = p.cog, hdg = p.hdg;
+  $("dSog").innerHTML = (p.sog != null ? p.sog.toFixed(1) : "—") + "<small>kn</small>";
   $("dCog").innerHTML = (cog != null ? Math.round(cog).toString().padStart(3, "0") : "—") + "<small>°</small>";
   $("dHdg").innerHTML = Math.round(hdg).toString().padStart(3, "0") + "<small>°</small>";
-  $("dRot").innerHTML = (rot != null ? (rot > 0 ? "+" : "") + rot.toFixed(0) : "—") + "<small>°/m</small>";
-  const rf = $("rotFill"), rr = Math.max(-1, Math.min(1, (rot || 0) / 60));
+  $("dRot").innerHTML = (p.r != null ? (p.r > 0 ? "+" : "") + p.r.toFixed(0) : "—") + "<small>°/m</small>";
+  const rf = $("rotFill"), rr = Math.max(-1, Math.min(1, rot / 60));
   rf.style.left = rr < 0 ? (50 + rr * 50) + "%" : "50%"; rf.style.width = Math.abs(rr) * 50 + "%"; rf.style.background = rr < 0 ? css("--prt") : css("--stb");
   // velocità longitudinale e trasversali di prua e poppa (antenna = punto di riferimento), dritta positivo
-  if (sog != null){
-    const v = sog / KN, a = ((cog != null ? cog : hdg) - hdg) * D2R, w = (rot || 0) / 60 * D2R;
+  if (p.sog != null){
+    const v = p.sog / KN, a = ((cog != null ? cog : hdg) - hdg) * D2R, w = rot / 60 * D2R;
     const vl = v * Math.cos(a), vt = v * Math.sin(a), vb = vt + w * M.d.bow, vs = vt - w * (M.d.loa - M.d.bow);
     const lat = x => { const k = x * KN; return Math.abs(k) < 0.05 ? "0.0" : `<span style="color:${k > 0 ? css("--stb") : css("--prt")}">${Math.abs(k).toFixed(1)}<small style="font-size:11px;margin-left:1px">${k > 0 ? "▶" : "◀"}</small></span>`; };
     $("dL").innerHTML = (vl * KN).toFixed(1); $("dB").innerHTML = lat(vb); $("dS").innerHTML = lat(vs);
@@ -418,6 +443,216 @@ function draw(force){
   if (fol && force) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15.5), { animate: false });
   grCursor();
 }
+
+/* ---------------- distanze dai punti della sagoma (come in Pilot Nav) ----------------
+   ◎ accende i pallini: tocchi prua, poppa, masconi o giardinetti e per ognuno vedi la distanza dal riferimento più vicino
+   (banchine, moli, segnalamenti, punti tuoi e le altre navi del replay) oppure dal punto che scegli. */
+let vis = [], ownHull = [], ownP = null, picking = false, target = null;
+const sel = new Set(), ptMk = {};
+function initPts(){
+  for (const k of ORD){
+    ptMk[k] = L.circleMarker([0, 0], { radius: 7, weight: 1.5, color: "#000", fillColor: "#fff", fillOpacity: 1, className: "ptm" });
+    ptMk[k].on("click", ev => { L.DomEvent.stop(ev); sel.has(k) ? sel.delete(k) : sel.add(k); picking = false; ptStyle(); distButtons(); draw(); });
+  }
+  applyPts();
+}
+function ptStyle(){ for (const k in ptMk) ptMk[k].setStyle(sel.has(k) ? { fillColor: "#ff8f00", color: "#fff", radius: 8, weight: 2 } : { fillColor: "#fff", color: "#000", radius: 7, weight: 1.5 }); }
+const REFN = { all: "Tutto", marks: "Segnalam.", quays: "Banchine", ships: "Navi" };
+function distButtons(){
+  $("bPick").classList.toggle("on", picking || !!target); $("bNear").classList.toggle("on", !picking && !target);
+  $("bPick").textContent = picking ? "Tocca…" : "Scegli punto"; $("bRef").textContent = REFN[cfg.refMode] || "Tutto";
+}
+function applyPts(){
+  $("bPts").classList.toggle("on", !!cfg.repPts);
+  const layers = [refLayer, ...Object.values(ptMk)];
+  if (cfg.repPts) layers.forEach(l => { if (!map.hasLayer(l)) l.addTo(map); });
+  else { layers.forEach(l => map.removeLayer(l)); sel.clear(); picking = false; target = null; ptStyle(); }
+  distButtons(); draw();
+}
+$("bPts").onclick = () => { cfg.repPts = !cfg.repPts; saveCfg(); applyPts(); };
+$("bPick").onclick = () => { picking = !picking; distButtons(); draw(); };
+$("bNear").onclick = () => { picking = false; target = null; distButtons(); draw(); };
+$("bRef").onclick = () => { cfg.refMode = { all: "marks", marks: "quays", quays: "ships", ships: "all" }[cfg.refMode] || "all"; saveCfg(); distButtons(); draw(); };
+$("bDistX").onclick = () => { sel.clear(); picking = false; target = null; ptStyle(); distButtons(); draw(); };
+// tocco sulla carta con "Scegli punto": il punto resta fisso, oppure segue la nave toccata
+function tocco(e){
+  if (!picking || !M) return;
+  const ll = [e.latlng.lat, e.latlng.lng];
+  target = { ll, name: "punto scelto" };
+  for (const v of vis){ const l2 = toLocal(v.q, ll); if (inPoly(l2, frame(v.d))){ target = { ship: v.o.mmsi, x: l2[0], y: l2[1], name: v.o.name || "MMSI " + v.o.mmsi }; break; } }
+  picking = false; distButtons(); draw();
+}
+function targetLL(){
+  if (!target) return null;
+  if (!target.ship) return target.ll;
+  const v = vis.find(v => v.o.mmsi === target.ship); return v ? shipPt(v.q.lat, v.q.lon, v.q.hdg, target.x, target.y) : null;
+}
+// riferimento più vicino a un pallino: la linea non deve attraversare la sagoma e ogni pallino guarda solo dal suo lato
+// (dritta, sinistra, avanti, indietro), come in Pilot Nav
+const SIDE = { MD: [1, 0], GD: [1, 0], MS: [-1, 0], GS: [-1, 0], PR: [0, 1], PP: [0, -1] };
+function nearestOn(p, maxD, key, hdg){
+  const h = hdg * D2R, sd = SIDE[key];
+  const nx = sd ? sd[0] * Math.cos(h) + sd[1] * Math.sin(h) : 0, ny = sd ? -sd[0] * Math.sin(h) + sd[1] * Math.cos(h) : 0;
+  const side = (x, y) => !sd || x * nx + y * ny > 0.01;
+  const kx = Math.cos(p[0] * D2R) * 111320, ky = 111320, xy = q => [(q[1] - p[1]) * kx, (q[0] - p[0]) * ky];
+  const H = ownHull.map(xy);
+  const inside = (x, y) => { let c = false; for (let i = 0, j = H.length - 1; i < H.length; j = i++){ const [xi, yi] = H[i], [xj, yj] = H[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const cr = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const blocked = (x, y) => {
+    if (!side(x, y)) return true;
+    const L0 = Math.hypot(x, y); if (L0 < 0.3) return false;
+    const e = Math.min(0.5, L0 / 2) / L0;
+    if (inside(x * e, y * e) || inside(x, y)) return true;
+    for (let i = 0, j = H.length - 1; i < H.length; j = i++){
+      const [ax, ay] = H[j], [bx, by] = H[i];
+      if (Math.hypot(ax, ay) < 0.3 || Math.hypot(bx, by) < 0.3) continue;
+      const d1 = cr(ax, ay, bx, by, 0, 0), d2 = cr(ax, ay, bx, by, x, y), d3 = cr(0, 0, x, y, ax, ay), d4 = cr(0, 0, x, y, bx, by);
+      if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return true;
+    }
+    return false;
+  };
+  let best = null;
+  const take = (x, y, f) => { const d = Math.hypot(x, y); if ((!best || d < best.d) && !blocked(x, y)) best = { d, q: [p[0] + y / ky, p[1] + x / kx], f }; };
+  const ships = vis.map(v => ({ name: v.o.name || "MMSI " + v.o.mmsi, line: true, ship: true, pts: v.h.concat([v.h[0]]) }));
+  const mode = cfg.refMode || "all";
+  for (const f of feats.concat(mine, ships)){
+    if (mode === "ships" ? !f.ship : f.ship && mode !== "all") continue;
+    if (!f.mine && !f.ship && ((f.line && mode === "marks") || (!f.line && mode === "quays"))) continue;
+    if (!f.line){ const [x, y] = xy(f.pts[0]); take(x, y, f); continue; }
+    for (let i = 1; i < f.pts.length; i++){
+      const a = xy(f.pts[i - 1]), b = xy(f.pts[i]), dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+      if (Math.min(Math.hypot(a[0], a[1]), Math.hypot(b[0], b[1])) > maxD + Math.sqrt(l2)) continue;
+      const t = l2 ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / l2)) : 0;
+      const x = a[0] + t * dx, y = a[1] + t * dy, d = Math.hypot(x, y);
+      if (best && d >= best.d) continue;
+      if (!blocked(x, y)){ best = { d, q: [p[0] + y / ky, p[1] + x / kx], f }; continue; }
+      if (sd){
+        const sa = a[0] * nx + a[1] * ny, sb = b[0] * nx + b[1] * ny;
+        let t0 = 0, t1 = 1;
+        if (sa <= 0.02 && sb <= 0.02) continue;
+        if (sa < 0.02) t0 = (0.02 - sa) / (sb - sa); else if (sb < 0.02) t1 = (0.02 - sa) / (sb - sa);
+        const tt = l2 ? Math.max(t0, Math.min(t1, -(a[0] * dx + a[1] * dy) / l2)) : t0;
+        const cx = a[0] + tt * dx, cy = a[1] + tt * dy;
+        if (!blocked(cx, cy)){ take(cx, cy, f); continue; }
+      }
+      const n = Math.min(200, Math.max(8, Math.ceil(Math.sqrt(l2) / 2)));
+      for (let k = 0; k <= n; k++) take(a[0] + dx * k / n, a[1] + dy * k / n, f);
+    }
+  }
+  return best && best.d <= maxD ? best : null;
+}
+function updateDist(p){
+  const on = !!cfg.repPts, rows = [];
+  $("dist").style.display = on && (sel.size || picking) ? "block" : "none";
+  if (!on) return;
+  const tq = targetLL();
+  if (tq) L.circleMarker(tq, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1, interactive: false }).addTo(lay);
+  for (const k of ORD){
+    if (!sel.has(k) || picking) continue;
+    const ll = ptMk[k].getLatLng(), a = [ll.lat, ll.lng];
+    let q = null, name = "";
+    if (target){ q = tq; name = target.name; } else { const n = nearestOn(a, cfg.refMax, k, p.hdg); if (n){ q = n.q; name = n.f.name; } }
+    if (!q){ rows.push(`<div class="r"><span>${PTN[k]} → niente entro ${cfg.refMax} m</span></div>`); continue; }
+    const d = dist(a, q);
+    L.polyline([a, q], { color: "#000", weight: 3.4, opacity: .4, interactive: false }).addTo(lay);
+    L.polyline([a, q], { color: "#ff8f00", weight: 1.6, interactive: false }).addTo(lay);
+    L.marker([(a[0] + q[0]) / 2, (a[1] + q[1]) / 2], { interactive: false, icon: L.divIcon({ className: "lbl o", html: `<span>${fmtD(d)}</span>`, iconSize: null }) }).addTo(lay);
+    rows.push(`<div class="r"><span>${PTN[k]} → ${esc(name)}</span><b>${fmtD(d)}</b></div>`);
+  }
+  $("distRows").innerHTML = rows.join("");
+  const msg = picking ? "Tocca la carta nel punto da cui misurare (su una nave, il punto la segue)." : !sel.size ? "Tocca i pallini sulla sagoma." : !feats.length && !mine.length ? featStatus() : "";
+  $("distSt").textContent = msg; $("distSt").style.display = msg ? "" : "none";
+}
+
+/* ---------------- riferimenti della carta (OpenStreetMap / OpenSeaMap via Overpass), come in Pilot Nav ---------------- */
+const SEAMARK = { buoy_lateral: "Boa laterale", buoy_cardinal: "Boa cardinale", buoy_special_purpose: "Boa speciale", buoy_safe_water: "Boa acque sicure",
+  buoy_isolated_danger: "Boa pericolo isolato", buoy_installation: "Boa", beacon_lateral: "Meda laterale", beacon_cardinal: "Meda cardinale",
+  beacon_special_purpose: "Meda speciale", beacon_isolated_danger: "Meda pericolo isolato", beacon_safe_water: "Meda acque sicure",
+  light_minor: "Fanale", light_major: "Faro", light: "Fanale", light_float: "Fanale galleggiante", light_vessel: "Battello faro",
+  landmark: "Punto cospicuo", mooring: "Ormeggio", rock: "Scoglio", wreck: "Relitto", obstruction: "Ostruzione", pile: "Palo" };
+const WAYS = { pier: "Molo", breakwater: "Diga", quay: "Banchina", groyne: "Pennello", coastline: "Costa/banchina", shoreline_construction: "Opera portuale" };
+let feats = [], featLoading = false, featErr = "", mine = [], refLayer = null;
+try { mine = JSON.parse(localStorage.getItem("pilotnav-mine") || "[]").map(m => Object.assign(m, { mine: true })); } catch(e){}
+function featStatus(){
+  if (featLoading) return "Scarico i riferimenti della carta…";
+  if (!feats.length) return featErr ? `Riferimenti della carta non scaricati (${featErr}): misuro dalle altre navi.` : "Riferimenti della carta non ancora scaricati.";
+  return "";
+}
+function drawRefs(){
+  if (!refLayer) return;
+  refLayer.clearLayers();
+  const lines = feats.filter(f => f.line).map(f => f.pts);
+  if (lines.length){
+    L.polyline(lines, { color: "#000", weight: 3.5, opacity: .25, interactive: false }).addTo(refLayer);
+    L.polyline(lines, { color: "#00e5ff", weight: 1.5, opacity: .9, interactive: false }).addTo(refLayer);
+  }
+  feats.filter(f => !f.line).forEach(f => L.circleMarker(f.pts[0], { radius: 2, color: "#000", weight: .8, fillColor: "#fff", fillOpacity: .9, interactive: false }).addTo(refLayer));
+  mine.forEach(m => m.line ? L.polyline(m.pts, { color: "#d500f9", weight: 2.5, interactive: false }).addTo(refLayer)
+    : L.circleMarker(m.pts[0], { radius: 5, color: "#fff", weight: 1.5, fillColor: "#d500f9", fillOpacity: 1, interactive: false }).addTo(refLayer));
+}
+function parseOverpass(j){
+  const out = [], seen = new Set();
+  const line = (name, geom) => {
+    if (!geom || geom.length < 2) return;
+    const pts = geom.filter(g => g && g.lat != null).map(g => [+g.lat.toFixed(6), +g.lon.toFixed(6)]);
+    const key = pts[0] + "|" + pts[pts.length - 1] + "|" + pts.length; if (seen.has(key)) return; seen.add(key);
+    out.push({ name, line: true, pts });
+  };
+  for (const el of j.elements || []){
+    const t = el.tags || {}, ty = t["seamark:type"];
+    if (SEAMARK[ty]){
+      if (ty === "mooring" && !/bollard|post|dolphin|pile/.test(t["seamark:mooring:category"] || "")) continue;
+      let ll = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : null;
+      if (!ll && el.geometry && el.geometry.length){ const g = el.geometry; ll = [g.reduce((s, x) => s + x.lat, 0) / g.length, g.reduce((s, x) => s + x.lon, 0) / g.length]; }
+      if (ll) out.push({ name: t["seamark:name"] || t.name || (ty === "mooring" ? "Bitta" : SEAMARK[ty]), pts: [ll] });
+      continue;
+    }
+    const water = t.natural === "water" || t.waterway === "dock" || t.harbour === "basin";
+    const shore = /^(pier|breakwater|quay|groyne|dyke)$/.test(t.man_made || "") || t.natural === "coastline" || ty === "shoreline_construction";
+    if (!water && !shore) continue;
+    const kind = water ? "edge" : /^(pier|breakwater|quay|groyne|dyke)$/.test(t.man_made || "") ? t.man_made : (t.natural === "coastline" ? "coastline" : ty);
+    const lab = kind === "edge" ? "Banchina" : (WAYS[kind] || "Molo/banchina");
+    const name = t.name && !water ? `${lab} ${t.name}` : lab;
+    if (el.type === "way") line(name, el.geometry);
+    else if (el.type === "relation") for (const m of el.members || []) if (m.type === "way") line(name, m.geometry);
+  }
+  return out;
+}
+// riferimenti attorno al porto della manovra: dalla memoria del telefono se già scaricati, altrimenti da Overpass
+async function loadFeats(){
+  const c = M ? (M.porto || "CIV") === "CIV" ? PUNTO1 : RIF : PUNTO1, chiave = "pilotnav-feats-rep";
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem(chiave) || "{}"); } catch(e){}
+  const k = c[0].toFixed(2) + "," + c[1].toFixed(2);
+  if (cache[k] && Date.now() - cache[k].t < 30 * 86400000){ feats = cache[k].feats; drawRefs(); return; }
+  try { const live = JSON.parse(localStorage.getItem("pilotnav-feats2") || "null"); if (live && dist(live.center, c) < 2500){ feats = live.feats; drawRefs(); return; } } catch(e){}
+  if (featLoading) return;
+  featLoading = true; featErr = ""; feats = [];
+  const a = `(around:5000,${c[0].toFixed(5)},${c[1].toFixed(5)})`;
+  const q = `[out:json][timeout:25];(nwr["seamark:type"]${a};way["man_made"~"^(pier|breakwater|quay|groyne|dyke)$"]${a};way["natural"="coastline"]${a};` +
+            `nwr["natural"="water"]["water"~"^(harbour|basin|dock|lock|marina)$"]${a};way["waterway"="dock"]${a};nwr["harbour"="basin"]${a};);out geom;`;
+  for (const url of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]){
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const r = await fetch(url + "?data=" + encodeURIComponent(q), { signal: ctl.signal }); clearTimeout(to);
+      if (!r.ok){ featErr = "server " + r.status; continue; }
+      feats = parseOverpass(await r.json()); featErr = "";
+      cache[k] = { t: Date.now(), feats }; try { localStorage.setItem(chiave, JSON.stringify(cache)); } catch(e){}
+      break;
+    } catch(e){ clearTimeout(to); featErr = e.name === "AbortError" ? "tempo scaduto" : "nessuna rete"; }
+  }
+  featLoading = false; drawRefs(); draw();
+}
+
+/* ---------------- minuti di previsione e vettori ---------------- */
+function optUi(){ $("oPred").value = cfg.repPred; $("oVec").value = cfg.repVec; $("oTr").checked = cfg.repTr !== false; $("oRef").value = cfg.refMax; }
+$("bOpt").onclick = () => { optUi(); $("opt").classList.toggle("show"); $("bOpt").classList.toggle("on", $("opt").classList.contains("show")); };
+$("oClose").onclick = () => { $("opt").classList.remove("show"); $("bOpt").classList.remove("on"); };
+const num = v => { const x = parseFloat(String(v).replace(",", ".")); return isNaN(x) ? null : Math.max(0, Math.min(15, x)); };
+$("oPred").oninput = () => { const x = num($("oPred").value); if (x != null){ cfg.repPred = x; saveCfg(); draw(); } };
+$("oVec").oninput = () => { const x = num($("oVec").value); if (x != null){ cfg.repVec = x; saveCfg(); draw(); } };
+$("oTr").onchange = () => { cfg.repTr = $("oTr").checked; saveCfg(); draw(); };
+$("oRef").onchange = () => { cfg.refMax = +$("oRef").value || 500; saveCfg(); draw(); };
 
 /* ---------------- grafico SOG / ROT sotto la barra del tempo ---------------- */
 const gr = $("gr"); let grImg = null;
@@ -463,26 +698,7 @@ $("play").onclick = () => { if (!M) return; if (s >= dur) s = 0; playing = !play
 $("bBk").onclick = () => { s = Math.max(0, s - 30); draw(); };
 $("bFw").onclick = () => { s = Math.min(dur, s + 30); draw(); };
 $("bFol").onclick = () => { fol = !fol; $("bFol").classList.toggle("on", fol); draw(); };
-$("bMis").onclick = () => { misuraOn = !misuraOn; pendente = null; $("bMis").classList.toggle("on", misuraOn); hint(misuraOn ? "Tocca il primo punto (su una nave, segue la nave)" : ""); };
-$("bClr").onclick = () => { misure = []; pendente = null; $("bClr").style.display = "none"; draw(); };
 function hint(t){ $("hint").textContent = t; $("hint").style.display = t ? "" : "none"; }
-// tocco sulla carta in modalità misura: il punto si aggancia alla nave toccata, altrimenti resta fisso
-function tocco(e){
-  if (!misuraOn || !M) return;
-  const ll = [e.latlng.lat, e.latlng.lng], p = at(M.track, s);
-  let pt = { ll };
-  const loc = toLocal(p, ll);
-  if (inPoly(loc, frame(M.d))) pt = { ship: "own", x: loc[0], y: loc[1] };
-  else for (const o of M.oth){
-    const q = otherAt(o, s); if (!q) continue;
-    const d = o.d || { loa: 30, beam: 10, bow: 20, off: 0 }, l2 = toLocal(q, ll);
-    if (inPoly(l2, frame(d))){ pt = { ship: o.mmsi, x: l2[0], y: l2[1] }; break; }
-  }
-  if (!pendente){ pendente = [pt]; misure.push(pendente); hint("Tocca il secondo punto"); }
-  else { pendente.push(pt); pendente = null; hint("Tocca un altro punto per una nuova misura, oppure MISURA per finire"); if (misure.length > 4) misure.shift(); }
-  $("bClr").style.display = misure.length ? "" : "none";
-  draw();
-}
 let lastT = 0;
 function loop(t){
   if (playing && M){

@@ -729,6 +729,8 @@ requestAnimationFrame(loop);
 
 look();
 carica().then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) apri(h); });
+// l'elenco e lo stato della registrazione si aggiornano da soli ogni 20 secondi (non durante un replay)
+setInterval(() => { if ($("lista").style.display !== "none" && !document.hidden){ const open = !!document.querySelector(".diag[open]"); carica().then(() => { if (open){ const d = document.querySelector(".diag"); if (d) d.open = true; } }); } }, 20000);
 }
 </script>
 </body>

@@ -517,7 +517,7 @@ function nearestOn(p, maxD, key, hdg){
   const ships = vis.map(v => ({ name: v.o.name || "MMSI " + v.o.mmsi, line: true, ship: true, pts: v.h.concat([v.h[0]]) }));
   const mode = cfg.refMode || "all";
   for (const f of feats.concat(mine, ships)){
-    if (mode === "ships" ? !f.ship : f.ship && mode !== "all") continue;
+    if (mode === "ships" ? !f.ship : f.ship) continue;
     if (!f.mine && !f.ship && ((f.line && mode === "marks") || (!f.line && mode === "quays"))) continue;
     if (!f.line){ const [x, y] = xy(f.pts[0]); take(x, y, f); continue; }
     for (let i = 1; i < f.pts.length; i++){
@@ -561,7 +561,7 @@ function updateDist(p){
     rows.push(`<div class="r"><span>${PTN[k]} → ${esc(name)}</span><b>${fmtD(d)}</b></div>`);
   }
   $("distRows").innerHTML = rows.join("");
-  const msg = picking ? "Tocca la carta nel punto da cui misurare (su una nave, il punto la segue)." : !sel.size ? "Tocca i pallini sulla sagoma." : !feats.length && !mine.length ? featStatus() : "";
+  const msg = picking ? "Tocca la carta nel punto da cui misurare (su una nave, il punto la segue)." : !sel.size ? "Tocca i pallini sulla sagoma." : !feats.length && !mine.length && cfg.refMode !== "ships" ? featStatus() : "";
   $("distSt").textContent = msg; $("distSt").style.display = msg ? "" : "none";
 }
 
@@ -576,8 +576,8 @@ let feats = [], featLoading = false, featErr = "", mine = [], refLayer = null;
 try { mine = JSON.parse(localStorage.getItem("pilotnav-mine") || "[]").map(m => Object.assign(m, { mine: true })); } catch(e){}
 function featStatus(){
   if (featLoading) return "Scarico i riferimenti della carta…";
-  if (!feats.length) return featErr ? `Riferimenti della carta non scaricati (${featErr}): misuro dalle altre navi.` : "Riferimenti della carta non ancora scaricati.";
-  return "";
+  if (!feats.length) return featErr ? `Riferimenti della carta non scaricati (${featErr}): riprovo alla prossima apertura.` : "Riferimenti della carta non ancora scaricati: serve la rete.";
+  const n = feats.filter(f => !f.line).length; return `${n} segnalamenti, ${feats.length - n} tratti di molo/banchina.`;
 }
 function drawRefs(){
   if (!refLayer) return;
@@ -622,10 +622,10 @@ function parseOverpass(j){
 // riferimenti attorno al porto della manovra: dalla memoria del telefono se già scaricati, altrimenti da Overpass
 async function loadFeats(){
   const c = M ? (M.porto || "CIV") === "CIV" ? PUNTO1 : RIF : PUNTO1, chiave = "pilotnav-feats-rep";
+  try { const live = JSON.parse(localStorage.getItem("pilotnav-feats2") || "null"); if (live && live.feats && live.feats.length && dist(live.center, c) < 4000){ feats = live.feats; drawRefs(); draw(); return; } } catch(e){}
   let cache = {}; try { cache = JSON.parse(localStorage.getItem(chiave) || "{}"); } catch(e){}
   const k = c[0].toFixed(2) + "," + c[1].toFixed(2);
-  if (cache[k] && Date.now() - cache[k].t < 30 * 86400000){ feats = cache[k].feats; drawRefs(); return; }
-  try { const live = JSON.parse(localStorage.getItem("pilotnav-feats2") || "null"); if (live && dist(live.center, c) < 2500){ feats = live.feats; drawRefs(); return; } } catch(e){}
+  if (cache[k] && Date.now() - cache[k].t < 30 * 86400000){ feats = cache[k].feats; drawRefs(); draw(); return; }
   if (featLoading) return;
   featLoading = true; featErr = ""; feats = [];
   const a = `(around:5000,${c[0].toFixed(5)},${c[1].toFixed(5)})`;
@@ -638,6 +638,7 @@ async function loadFeats(){
       if (!r.ok){ featErr = "server " + r.status; continue; }
       feats = parseOverpass(await r.json()); featErr = "";
       cache[k] = { t: Date.now(), feats }; try { localStorage.setItem(chiave, JSON.stringify(cache)); } catch(e){}
+      try { if (!localStorage.getItem("pilotnav-feats2")) localStorage.setItem("pilotnav-feats2", JSON.stringify({ center: c, feats })); } catch(e){}
       break;
     } catch(e){ clearTimeout(to); featErr = e.name === "AbortError" ? "tempo scaduto" : "nessuna rete"; }
   }

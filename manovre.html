@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1118">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Pilot Nav · Manovre</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#0b1118;--panel:#121b25;--card:#101821;--line:#24313f;--text:#e6edf3;--muted:#8b9bab;--accent:#4fc3f7;--own:#ffb300;--stb:#00e676;--prt:#ff5252;--tug:#ff7043;--pil:#e040fb;--oth:#9ccc65}
+body.night{--bg:#000;--panel:#0a0303;--card:#0a0303;--line:#2a0d0d;--text:#c45050;--muted:#7a2e2e;--accent:#b03a3a;--own:#b05a20;--stb:#2e9e4f;--prt:#c03030;--tug:#a04a2a;--pil:#903090;--oth:#4a6a2a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,Roboto,sans-serif;overflow:hidden;position:fixed;inset:0;width:100%;overscroll-behavior:none}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform .08s}
+button:active{transform:scale(.93)}
+.hdr{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+.hdr b{font-size:17px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hdr button{background:var(--card);border:1px solid var(--line);border-radius:10px;height:38px;padding:0 12px;font-weight:700;font-size:14px}
+/* elenco */
+#lista{flex:1;display:flex;flex-direction:column;min-height:0}
+.flt{display:flex;gap:6px;padding:8px 10px;flex-wrap:wrap}
+.flt button{background:var(--card);border:1px solid var(--line);border-radius:9px;height:36px;padding:0 12px;font-weight:700;font-size:14px}
+.flt button.on{background:rgba(79,195,247,.15);border-color:var(--accent);color:var(--accent)}
+#q{flex:1;min-width:140px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:16px}
+#rows{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 10px 20px}
+.day{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:14px 2px 6px;font-weight:700}
+.mr{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:6px}
+.mr .ora{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;width:52px}
+.mr .tg{font-size:12px;font-weight:800;border-radius:6px;padding:3px 7px;color:#000}
+.tg.E{background:#00e676}.tg.U{background:#ffb74d}
+.mr .nm{flex:1;min-width:0}.mr .nm b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mr .nm span{font-size:12px;color:var(--muted)}
+#msg{padding:20px;color:var(--muted);text-align:center;line-height:1.5}
+/* replay */
+#replay{flex:1;display:none;flex-direction:column;min-height:0}
+#data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:var(--panel);border-bottom:1px solid var(--line)}
+#data>div{background:var(--card);border-radius:10px;padding:4px 7px}
+.k{font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+.v{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v small{font-size:11px;color:var(--muted);margin-left:2px;font-weight:600}
+#rotbar{grid-column:span 4;height:6px;position:relative;padding:0!important;overflow:hidden}
+#rotbar i{position:absolute;top:0;bottom:0;background:var(--accent)}#rotbar b{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--muted)}
+#data .lat{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+#data .lat{overflow:hidden}
+#data .lat b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#mapw{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:#aad3df}
+body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg) saturate(2.5)}
+.tools{position:absolute;right:6px;top:6px;z-index:600;display:flex;flex-direction:column;gap:6px}
+.tools button{width:58px;height:40px;border-radius:11px;background:rgba(16,24,33,.92);border:1px solid var(--line);font-weight:800;font-size:11px;padding:0}
+.tools button.on{background:rgba(79,195,247,.2);border-color:var(--accent);color:var(--accent)}
+#info{position:absolute;left:6px;top:6px;right:72px;z-index:600;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.pill{align-self:flex-start;background:rgba(16,24,33,.9);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums;max-width:100%;pointer-events:auto}
+.pill b{font-size:13px}
+#who,#met{cursor:pointer}.pill .x{display:none}.pill.open .x{display:inline}
+#near .r{display:flex;justify-content:space-between;gap:10px}
+#near .r b{font-size:16px}
+#meas .r{display:flex;justify-content:space-between;gap:10px}#meas .r b{font-size:16px;color:#ffd54f}
+#hint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:650;background:#ffd54f;color:#000;font-weight:700;font-size:13px;padding:7px 12px;border-radius:10px;display:none;white-space:nowrap}
+#ctl{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom) * 0)}
+#grW{position:relative;height:64px;touch-action:none}
+#gr{position:absolute;inset:0;width:100%;height:100%}
+.trow{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;padding:2px 2px 4px}
+.trow b{color:var(--text);font-size:15px}
+.brow{display:flex;gap:5px;align-items:center}
+.brow button{background:var(--card);border:1px solid var(--line);border-radius:10px;height:42px;min-width:42px;padding:0 6px;font-weight:800;font-size:13px}
+#play{min-width:58px;background:var(--accent);color:#000;border-color:var(--accent);font-size:18px}
+.spd{display:flex;gap:3px;flex:1;min-width:0}
+.spd button{flex:1;min-width:0!important;padding:0 2px;font-size:12.5px}
+.spd button.on{background:rgba(79,195,247,.2);border-color:var(--accent);color:var(--accent)}
+.lbl{background:none;border:0}
+.lbl span{display:inline-block;transform:translate(-50%,-50%);background:rgba(15,20,28,.78);color:#fff;font:700 11px -apple-system,sans-serif;padding:1px 5px;border-radius:5px;white-space:nowrap}
+.lbl.m span{background:#ffd54f;color:#000;font-size:12px}
+.lbl.n span{background:#fff;color:#000;font-size:12px}
+.leaflet-control-attribution{font-size:9px}
+@media (orientation:landscape) and (max-height:500px){
+  #data{grid-template-columns:repeat(7,1fr)}#rotbar{grid-column:span 7}#data .v{font-size:19px}#data .lat b{font-size:16px}
+  #grW{height:44px}.brow button{height:36px}
+}
+</style>
+</head>
+<body>
+<div class="hdr"><button id="bBack">‹ Pilot Nav</button><b id="title">Manovre</b><button id="bRel" style="display:none">Elenco</button></div>
+
+<div id="lista">
+  <div class="flt pflt"><button data-p="CIV">Civitavecchia</button><button data-p="FCO">Fiumicino · Ardea</button></div>
+  <div class="flt"><button data-f="T" class="on">Tutte</button><button data-f="E">Entrate</button><button data-f="U">Uscite</button><input id="q" type="search" placeholder="Cerca nave" autocomplete="off"></div>
+  <div id="rows"><div id="msg">Caricamento…</div></div>
+</div>
+
+<div id="replay">
+  <section id="data">
+    <div><div class="k">SOG</div><div class="v" id="dSog">—<small>kn</small></div></div>
+    <div><div class="k">COG</div><div class="v" id="dCog">—<small>°</small></div></div>
+    <div><div class="k">HDG</div><div class="v" id="dHdg">—<small>°</small></div></div>
+    <div><div class="k">ROT</div><div class="v" id="dRot">—<small>°/m</small></div></div>
+    <div class="lat"><span class="k">LONG.</span><b id="dL">—</b></div>
+    <div class="lat"><span class="k">PRUA</span><b id="dB">—</b></div>
+    <div class="lat"><span class="k">POPPA</span><b id="dS">—</b></div>
+    <div class="lat"><span class="k" id="kP">IMB.</span><b id="dP">—</b></div>
+    <div id="rotbar"><b></b><i id="rotFill"></i></div>
+  </section>
+  <div id="mapw">
+    <div id="map"></div>
+    <div id="info">
+      <div class="pill" id="who"></div>
+      <div class="pill" id="met" style="display:none"></div>
+      <div class="pill" id="near" style="display:none"></div>
+      <div class="pill" id="meas" style="display:none"></div>
+    </div>
+    <div class="tools">
+      <button id="bFol" class="on">SEGUI</button>
+      <button id="bMis">MISURA</button>
+      <button id="bClr" style="display:none">✕</button>
+      <button id="bSat">SAT</button>
+      <button id="bNight">NOTTE</button>
+    </div>
+    <div id="hint"></div>
+  </div>
+  <div id="ctl">
+    <div id="grW"><canvas id="gr"></canvas></div>
+    <div class="trow"><span id="tA"></span><b id="tNow">—</b><span id="tB"></span></div>
+    <div class="brow">
+      <button id="bBk">−30″</button><button id="play">▶</button><button id="bFw">+30″</button>
+      <div class="spd" id="spd"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+"use strict";
+{
+const D2R = Math.PI / 180, KN = 1.943844;
+const $ = id => document.getElementById(id);
+const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const cfg = {}; try { Object.assign(cfg, JSON.parse(localStorage.getItem("pilotnav") || "{}")); } catch(e){}
+const saveCfg = () => { try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); Object.assign(all, { sat: cfg.sat, night: cfg.night, repSpd: cfg.repSpd, repPorto: cfg.repPorto }); localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){} };
+const PUNTO1 = [42 + 6.617 / 60, 11 + 45.196 / 60];          // lato sud dell'imboccatura
+let RIF = PUNTO1;
+const SPEEDS = [1, 2, 4, 8, 16, 32];
+if (!SPEEDS.includes(cfg.repSpd)) cfg.repSpd = 4;
+
+// due modi: dentro Pilot Nav (dati dal ponte AIS via Tailscale) o dentro la Dashboard piloti (?dash=1&porto=CIV|FCO)
+const QS = new URLSearchParams(location.search), DASH = QS.has("dash");
+let PORTO = QS.get("porto") || (DASH ? "CIV" : cfg.repPorto) || "CIV";
+const base = () => DASH ? "" : (cfg.aisUrl || "").trim().replace(/\/+$/, "");
+const key = () => !DASH && cfg.aisKey ? "k=" + encodeURIComponent(cfg.aisKey) : "";
+const API_L = DASH ? "/api/manovre?" : "/manovre?", API_M = DASH ? "/api/manovra?id=" : "/manovra?id=";
+const VERSO = m => (m.porto || "CIV") === "CIV" ? (m.dir === "E" ? "ENTRATA" : "USCITA") : (m.dir === "E" ? "ORMEGGIO" : "DISORMEGGIO") + (m.posto ? " " + m.posto : "");
+const hhmm = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+const hhmmss = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Rome" });
+const giorno = ms => new Date(ms).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+const TIPO = t => !t ? "" : t >= 70 && t < 80 ? "cargo" : t >= 80 && t < 90 ? "cisterna" : t >= 60 && t < 70 ? "passeggeri" : t === 52 ? "rimorchiatore" : t === 50 ? "pilotina" : t >= 40 && t < 50 ? "veloce" : "";
+
+$("bBack").onclick = () => { location.href = "./"; };
+if (DASH){ $("bBack").style.display = "none"; document.querySelector(".pflt").style.display = "none"; }
+const portoUi = () => {
+  document.querySelectorAll(".pflt button").forEach(b => b.classList.toggle("on", b.dataset.p === PORTO));
+  document.querySelector('.flt button[data-f="E"]').textContent = PORTO === "CIV" ? "Entrate" : "Ormeggi";
+  document.querySelector('.flt button[data-f="U"]').textContent = PORTO === "CIV" ? "Uscite" : "Disormeggi";
+};
+document.querySelectorAll(".pflt button").forEach(b => b.onclick = () => { PORTO = b.dataset.p; cfg.repPorto = PORTO; saveCfg(); portoUi(); disegnaElenco(); });
+portoUi();
+
+/* ---------------- elenco ---------------- */
+let elenco = [], filtro = "T";
+async function carica(){
+  if (!DASH && !base()){ $("rows").innerHTML = `<div id="msg">Imposta prima l'indirizzo del ponte AIS in Pilot Nav (⚙︎ → AIS della stazione).</div>`; return; }
+  try {
+    const r = await fetch(base() + API_L + key(), { cache: "no-store" });
+    if (r.status === 404 && DASH){ $("rows").innerHTML = `<div id="msg">La dashboard non ha ancora la registrazione delle manovre.</div>`; return; }
+    if (r.status === 404 || r.status === 502){ $("rows").innerHTML = `<div id="msg">${r.status === 502 ? "Il ponte AIS non riesce a leggere le manovre dalla Dashboard piloti: controlla che la dashboard sia accesa sullo stesso PC." : "Il ponte AIS sul PC della Dashboard va aggiornato una volta a mano: avvia <b>aggiorna_ponte.bat</b> nella cartella del ponte. Poi si aggiorna da solo."}</div>`; return; }
+    if (r.status === 403){ $("rows").innerHTML = `<div id="msg">Chiave errata: controllala in Pilot Nav (⚙︎ → AIS della stazione).</div>`; return; }
+    const j = await r.json(); elenco = j.manovre || [];
+    disegnaElenco(j.giorni);
+  } catch(e){ $("rows").innerHTML = `<div id="msg">${DASH ? "Dashboard non raggiungibile." : "Ponte AIS non raggiungibile. Controlla che Tailscale sia attivo sul telefono."}</div>`; }
+}
+function disegnaElenco(giorni){
+  const q = $("q").value.trim().toUpperCase();
+  const v = elenco.filter(m => (m.porto || "CIV") === PORTO && (filtro === "T" || m.dir === filtro) && (!q || (m.name || "").toUpperCase().includes(q) || String(m.mmsi).includes(q)));
+  if (!v.length){ $("rows").innerHTML = `<div id="msg">${elenco.length ? "Nessuna manovra con questo filtro." : (PORTO === "CIV" ? "Nessuna manovra registrata finora. Le entrate e le uscite dal porto di Civitavecchia vengono salvate in automatico" : "Nessuna manovra registrata finora. Gli ormeggi e i disormeggi a R1, R2 e al campo boe di Ardea vengono salvati in automatico") + (giorni ? ` e restano ${giorni} giorni` : "") + "."}</div>`; return; }
+  let h = "", g = "";
+  for (const m of v){
+    const gg = giorno(m.tc); if (gg !== g){ g = gg; h += `<div class="day">${esc(gg)}</div>`; }
+    const dur = Math.round((m.t1 - m.t0) / 60000);
+    h += `<div class="mr" data-f="${esc(m.file)}"><span class="ora">${hhmm(m.tc)}</span><span class="tg ${m.dir}">${esc(VERSO(m))}</span>` +
+      `<span class="nm"><b>${esc(m.name || "MMSI " + m.mmsi)}</b><span>${m.loa ? m.loa + "×" + m.beam + " m · " : ""}${TIPO(m.type) ? TIPO(m.type) + " · " : ""}${dur} min${m.maxsog ? " · max " + m.maxsog.toFixed(1) + " kn" : ""}${m.rim ? " · " + m.rim + " rim." : ""}</span></span></div>`;
+  }
+  $("rows").innerHTML = h;
+}
+document.querySelectorAll(".flt button[data-f]").forEach(b => b.onclick = () => { filtro = b.dataset.f; document.querySelectorAll(".flt button[data-f]").forEach(x => x.classList.toggle("on", x === b)); disegnaElenco(); });
+$("q").oninput = () => disegnaElenco();
+$("rows").onclick = e => { const r = e.target.closest(".mr"); if (r) apri(r.dataset.f); };
+
+/* ---------------- carta ---------------- */
+let map = null, osm, sat, sea;
+function initMap(){
+  if (map) return;
+  map = L.map("map", { zoomControl: false, maxZoom: 21, zoomSnap: 0.5, attributionControl: true }).setView(RIF, 15);
+  osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
+  sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 21, maxNativeZoom: 19, attribution: "Esri World Imagery" });
+  sea = L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 18, attribution: "© OpenSeaMap" });
+  (cfg.sat ? sat : osm).addTo(map); sea.addTo(map);
+  L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(map);
+  map.on("dragstart", () => { fol = false; $("bFol").classList.remove("on"); });
+  map.on("click", tocco);
+  map.on("zoomend", () => draw());
+  lay = L.layerGroup().addTo(map);
+}
+$("bSat").onclick = () => { cfg.sat = !cfg.sat; saveCfg(); map.removeLayer(cfg.sat ? osm : sat); (cfg.sat ? sat : osm).addTo(map); sea.bringToFront(); look(); };
+$("bNight").onclick = () => { cfg.night = !cfg.night; saveCfg(); look(); };
+function look(){ document.body.classList.toggle("night", !!cfg.night); $("bNight").classList.toggle("on", !!cfg.night); $("bSat").classList.toggle("on", !!cfg.sat); grDraw(); draw(); }
+
+/* ---------------- geometria ---------------- */
+function offset(lat, lon, e, n){ return [lat + n / 111320, lon + e / (111320 * Math.cos(lat * D2R))]; }
+function en(ref, p){ return [(p[1] - ref[1]) * 111320 * Math.cos(ref[0] * D2R), (p[0] - ref[0]) * 111320]; }
+function dist(a, b){ const v = en(a, b); return Math.hypot(v[0], v[1]); }
+function dims(d){ const [A, B, C, Dd] = d || []; return A + B > 0 && C + Dd > 0 ? { loa: A + B, beam: C + Dd, bow: A, off: C - (C + Dd) / 2 } : null; }
+// punto della nave: x verso dritta, y verso prua (m, rispetto all'antenna)
+function shipPt(lat, lon, hdg, x, y){ const h = hdg * D2R; return offset(lat, lon, x * Math.cos(h) + y * Math.sin(h), -x * Math.sin(h) + y * Math.cos(h)); }
+function frame(d){
+  const B = d.beam, yb = d.bow, ys = d.bow - d.loa, xo = -d.off, tp = Math.min(d.loa * 0.15, B * 1.6);
+  return [[xo, yb], [xo + B / 2, yb - tp], [xo + B / 2, ys], [xo - B / 2, ys], [xo - B / 2, yb - tp]];
+}
+const hullOf = (p, d) => frame(d).map(([x, y]) => shipPt(p.lat, p.lon, p.hdg, x, y));
+function toLocal(p, ll){ const [e, n] = en([p.lat, p.lon], ll), h = p.hdg * D2R; return [e * Math.cos(h) - n * Math.sin(h), e * Math.sin(h) + n * Math.cos(h)]; }
+function inPoly(pt, poly){ let ins = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++){ const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) ins = !ins; } return ins; }
+function segPt(p, a, b){ const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; let t = L2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t)); return [a[0] + t * dx, a[1] + t * dy]; }
+// distanza minima tra due sagome (in metri, piano locale) e i due punti più vicini
+function polyDist(P, Q){
+  let best = { d: Infinity };
+  const test = (A, B, swap) => { for (const p of A) for (let i = 0; i < B.length; i++){ const q = segPt(p, B[i], B[(i + 1) % B.length]), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best.d) best = swap ? { d, a: q, b: p } : { d, a: p, b: q }; } };
+  test(P, Q, false); test(Q, P, true);
+  if (P.some(p => inPoly(p, Q)) || Q.some(q => inPoly(q, P))) best.d = 0;
+  return best;
+}
+const fmtD = d => d < 1000 ? Math.round(d) + " m" : (d / 1852).toFixed(2) + " nm";
+
+/* ---------------- manovra ---------------- */
+let M = null, s = 0, dur = 0, playing = false, fol = true, lay = null, misure = [], misuraOn = false, pendente = null;
+async function apri(file){
+  $("lista").style.display = "none"; $("replay").style.display = "flex"; $("bRel").style.display = "";
+  $("title").textContent = "Caricamento…";
+  initMap(); setTimeout(() => map.invalidateSize(), 50);
+  try {
+    const r = await fetch(base() + API_M + encodeURIComponent(file) + "&" + key(), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    M = prepara(await r.json());
+  } catch(e){ $("title").textContent = "Manovra non disponibile"; return; }
+  history.replaceState(null, "", "#" + encodeURIComponent(file));
+  s = 0; dur = M.track[M.track.length - 1].s; misure = []; pendente = null; playing = false; $("play").textContent = "▶";
+  $("title").textContent = (M.name || "MMSI " + M.mmsi);
+  const d = M.d;
+  $("who").className = "pill";
+  $("who").innerHTML = `<b>${esc(VERSO(M))}</b> · ${new Date(M.tc).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" })} ${hhmm(M.tc)} · ${d.loa}×${d.beam} m <span style="color:var(--muted)">ⓘ</span>` +
+    `<span class="x"><br>${M.draught ? "pescaggio " + M.draught + " m · " : ""}${TIPO(M.type) ? TIPO(M.type) + " · " : ""}MMSI ${M.mmsi}${M.dest ? " · per " + esc(M.dest) : ""}` +
+    ((M.porto || "CIV") !== "CIV" ? `<br>dati AIS da Open Waters / AISHub: ${M.track.length} posizioni, meno fitte del ricevitore del porto` : "") + `</span>`;
+  RIF = M.rif || PUNTO1; $("kP").textContent = (M.porto || "CIV") === "CIV" ? "IMB." : (M.posto || "R1").slice(0, 5);
+  metShow();
+  $("tA").textContent = hhmm(M.t0); $("tB").textContent = hhmm(M.t1);
+  const b = L.latLngBounds(M.track.map(p => [p.lat, p.lon])); map.fitBounds(b, { padding: [20, 20], animate: false });
+  setTimeout(() => { map.invalidateSize(); grDraw(); draw(true); }, 60);
+}
+$("met").onclick = () => $("who").onclick();
+$("who").onclick = () => { $("who").classList.toggle("open"); $("met").classList.toggle("open"); };
+$("bRel").onclick = () => { playing = false; $("replay").style.display = "none"; $("lista").style.display = "flex"; $("bRel").style.display = "none"; $("title").textContent = "Manovre"; history.replaceState(null, "", location.pathname); carica(); };
+
+function metShow(){
+  const m = M.meteo;
+  if (!m || !m.valori){ $("met").style.display = "none"; return; }
+  const kv = Object.entries(m.valori), imp = kv.filter(([k]) => /vento|raffic|wind|gust|onda|wave|mare|dir|corrent/i.test(k));
+  const show = (imp.length ? imp : kv), corta = show.slice(0, 3), resto = show.slice(3);
+  $("met").innerHTML = corta.map(([k, v]) => `${esc(k)} <b>${esc(v)}</b>`).join(" · ") +
+    `<span class="x">${resto.length ? "<br>" + resto.map(([k, v]) => `${esc(k)} <b>${esc(v)}</b>`).join(" · ") : ""}<br><span style="color:var(--muted)">alle ${esc(m.ora)}${m.fonte ? ", " + esc(m.fonte) : ""}</span></span>`;
+  $("met").style.display = "";
+}
+
+// ROT come in Pilot Nav: quella AIS di bordo, istantanea; la prora serve solo a scartarla quando è palesemente falsa
+function aisRot(ais, fit){
+  if (fit == null) return ais;
+  if (ais == null) return fit;
+  const af = Math.abs(fit), aa = Math.abs(ais);
+  return (aa < 1 && af >= 5) || (aa >= 5 && af >= 5 && Math.sign(ais) !== Math.sign(fit)) || aa > 2 * af + 15 ? fit : ais;
+}
+function prepara(j){
+  const d = dims(j.dim) || { loa: 100, beam: 16, bow: 70, off: 0 };
+  const tr = j.track.map(q => ({ s: q[0], lat: q[1], lon: q[2], sog: q[3], cog: q[4], hdg: q[5], rot: q[6] }));
+  // prora "srotolata" e ROT dalla prora sugli ultimi 15 s
+  let last = null;
+  for (const p of tr){
+    if (p.hdg == null) p.hdg = p.sog > 1 && p.cog != null ? p.cog : last != null ? ((last % 360) + 360) % 360 : 0;
+    p.hu = last == null ? p.hdg : last + (((p.hdg - last) % 360) + 540) % 360 - 180; last = p.hu;
+  }
+  for (let i = 0; i < tr.length; i++){
+    const w = []; for (let k = i; k >= 0 && tr[i].s - tr[k].s <= 15; k--) w.unshift(tr[k]);
+    let fit = null;
+    if (w.length >= 2 && tr[i].s - w[0].s >= 6){
+      const n = w.length, t0 = w[0].s; let sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (const x of w){ const tx = (x.s - t0) / 60; sx += tx; sy += x.hu; sxx += tx * tx; sxy += tx * x.hu; }
+      const den = n * sxx - sx * sx; if (den > 0) fit = (n * sxy - sx * sy) / den;
+    }
+    tr[i].r = aisRot(tr[i].rot, fit);
+  }
+  const oth = (j.others || []).map(o => ({ mmsi: o.mmsi, name: o.name, type: o.type, d: dims(o.dim),
+    pts: o.pts.map(q => ({ s: q[0], lat: q[1], lon: q[2], sog: q[3], cog: q[4], hdg: q[5] })) }));
+  for (const o of oth){ let l = null; for (const p of o.pts){ if (p.hdg == null) p.hdg = (p.sog || 0) > 1 && p.cog != null ? p.cog : l != null ? l : 0; l = p.hdg; } }
+  return Object.assign({}, j, { d, track: tr, oth });
+}
+const lerp = (a, b, f) => a + (b - a) * f;
+const lerpAng = (a, b, f) => (a + ((((b - a) % 360) + 540) % 360 - 180) * f + 360) % 360;
+function idx(arr, t){ let lo = 0, hi = arr.length - 1; if (t <= arr[0].s) return 0; if (t >= arr[hi].s) return hi; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (arr[m].s <= t) lo = m; else hi = m; } return lo; }
+function at(arr, t){
+  const i = idx(arr, t), a = arr[i], b = arr[Math.min(i + 1, arr.length - 1)];
+  const f = b.s > a.s ? Math.max(0, Math.min(1, (t - a.s) / (b.s - a.s))) : 0;
+  return { lat: lerp(a.lat, b.lat, f), lon: lerp(a.lon, b.lon, f), hdg: lerpAng(a.hdg, b.hdg, f),
+           sog: a.sog == null ? b.sog : b.sog == null ? a.sog : lerp(a.sog, b.sog, f), cog: a.cog == null ? b.cog : b.cog == null ? a.cog : lerpAng(a.cog, b.cog, f),
+           r: a.r == null ? b.r : b.r == null ? a.r : lerp(a.r, b.r, f), i };
+}
+// posizione di un'altra nave al tempo t: ferma = resta dov'è; in moto = sparisce se il dato è lontano più di 90 s
+function otherAt(o, t){
+  const a = o.pts, first = a[0], lastP = a[a.length - 1];
+  if (t < first.s - (first.sog > 0.5 ? 90 : 600) || t > lastP.s + (lastP.sog > 0.5 ? 90 : 600)) return null;
+  return at(a, t);
+}
+
+/* ---------------- disegno ---------------- */
+const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
+const colOf = o => o.type === 52 || o.type === 31 || o.type === 32 ? css("--tug") : o.type === 50 ? css("--pil") : css("--oth");
+let lastDraw = 0;
+function draw(force){
+  if (!M || !map) return;
+  lay.clearLayers();
+  const p = at(M.track, s), own = css("--own"), z = map.getZoom();
+  // traccia: tutta tratteggiata, la parte già fatta piena
+  const all = M.track.map(q => [q.lat, q.lon]), done = M.track.slice(0, p.i + 1).map(q => [q.lat, q.lon]).concat([[p.lat, p.lon]]);
+  L.polyline(all, { color: "#000", weight: 2, opacity: .35, dashArray: "4 6", interactive: false }).addTo(lay);
+  L.polyline(done, { color: "#000", weight: 4.5, opacity: .45, interactive: false }).addTo(lay);
+  L.polyline(done, { color: own, weight: 2.5, opacity: .95, interactive: false }).addTo(lay);
+  // altre navi
+  const ownHull = hullOf(p, M.d), ownLoc = ownHull.map(ll => en([p.lat, p.lon], ll)), vicine = [];
+  const vis = [];
+  for (const o of M.oth){
+    const q = otherAt(o, s); if (!q) continue;
+    const d = o.d || { loa: o.type === 52 ? 30 : o.type === 50 ? 15 : 60, beam: o.type === 52 ? 10 : o.type === 50 ? 5 : 12, bow: o.type === 52 ? 20 : 10, off: 0 };
+    const h = hullOf(q, d), c = colOf(o);
+    vis.push({ o, q, h, d });
+    L.polygon(h, { color: "#000", weight: 3, opacity: .5, fill: false, interactive: false }).addTo(lay);
+    L.polygon(h, { color: c, weight: 1.5, fillColor: c, fillOpacity: .45, interactive: false }).addTo(lay);
+    if ((q.sog || 0) > 0.5 && q.cog != null){ const m = q.sog / KN * 60; L.polyline([[q.lat, q.lon], offset(q.lat, q.lon, m * Math.sin(q.cog * D2R), m * Math.cos(q.cog * D2R))], { color: c, weight: 1.5, interactive: false }).addTo(lay); }
+    if (z >= 15 && o.name && (o.type === 52 || o.type === 50 || z >= 16.5))
+      L.marker([q.lat, q.lon], { interactive: false, icon: L.divIcon({ className: "lbl", html: `<span style="transform:translate(10px,-50%)">${esc(o.name)}${(q.sog || 0) > 0.3 ? " " + q.sog.toFixed(1) + " kn" : ""}</span>`, iconSize: null }) }).addTo(lay);
+    const pd = polyDist(ownLoc, h.map(ll => en([p.lat, p.lon], ll)));
+    vicine.push({ o, d: pd.d, a: pd.a, b: pd.b });
+  }
+  // nave in manovra
+  L.polygon(ownHull, { color: "#000", weight: 3.5, opacity: .55, fill: false, interactive: false }).addTo(lay);
+  L.polygon(ownHull, { color: "#1c1f24", weight: 1.6, fillColor: own, fillOpacity: .9, interactive: false }).addTo(lay);
+  const ah = shipPt(p.lat, p.lon, p.hdg, -M.d.off, M.d.bow + Math.max(M.d.loa * 0.6, 120));
+  L.polyline([shipPt(p.lat, p.lon, p.hdg, -M.d.off, M.d.bow), ah], { color: "#1c1f24", weight: 1.2, interactive: false }).addTo(lay);
+  if ((p.sog || 0) > 0.3 && p.cog != null){ const m = p.sog / KN * 60; L.polyline([[p.lat, p.lon], offset(p.lat, p.lon, m * Math.sin(p.cog * D2R), m * Math.cos(p.cog * D2R))], { color: own, weight: 2.5, dashArray: "2 4", interactive: false }).addTo(lay); }
+  // distanze minime dalle navi vicine (le 2 più vicine entro 300 m)
+  vicine.sort((a, b) => a.d - b.d);
+  const top = vicine.filter(v => v.d < 300).slice(0, 2);
+  for (const v of top){
+    if (v.d > 0){
+      const A = offset(p.lat, p.lon, v.a[0], v.a[1]), B = offset(p.lat, p.lon, v.b[0], v.b[1]);
+      L.polyline([A, B], { color: "#fff", weight: 3.5, opacity: .7, interactive: false }).addTo(lay);
+      L.polyline([A, B], { color: "#000", weight: 1.5, dashArray: "4 3", interactive: false }).addTo(lay);
+      L.marker([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], { interactive: false, icon: L.divIcon({ className: "lbl n", html: `<span>${Math.round(v.d)} m</span>`, iconSize: null }) }).addTo(lay);
+    }
+  }
+  $("near").style.display = top.length ? "" : "none";
+  $("near").innerHTML = top.map(v => `<div class="r"><span>${esc(v.o.name || "MMSI " + v.o.mmsi)}</span><b>${v.d === 0 ? "a contatto" : Math.round(v.d) + " m"}</b></div>`).join("");
+  // misure: punti fissi sulla carta o agganciati a una nave (si muovono con lei)
+  const pos = m => {
+    if (!m.ship) return m.ll;
+    if (m.ship === "own") return shipPt(p.lat, p.lon, p.hdg, m.x, m.y);
+    const v = vis.find(v => v.o.mmsi === m.ship); return v ? shipPt(v.q.lat, v.q.lon, v.q.hdg, m.x, m.y) : null;
+  };
+  const rows = [];
+  misure.forEach((ms, k) => {
+    const A = pos(ms[0]), B = ms[1] ? pos(ms[1]) : null;
+    if (A) L.circleMarker(A, { radius: 5, color: "#000", weight: 2, fillColor: "#ffd54f", fillOpacity: 1, interactive: false }).addTo(lay);
+    if (A && B){
+      L.circleMarker(B, { radius: 5, color: "#000", weight: 2, fillColor: "#ffd54f", fillOpacity: 1, interactive: false }).addTo(lay);
+      L.polyline([A, B], { color: "#000", weight: 4, opacity: .5, interactive: false }).addTo(lay);
+      L.polyline([A, B], { color: "#ffd54f", weight: 2, interactive: false }).addTo(lay);
+      const d = dist(A, B);
+      L.marker([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], { interactive: false, icon: L.divIcon({ className: "lbl m", html: `<span>${fmtD(d)}</span>`, iconSize: null }) }).addTo(lay);
+      rows.push(`<div class="r"><span>Misura ${k + 1}${ms[0].ship || ms[1].ship ? " (segue la nave)" : ""}</span><b>${fmtD(d)}</b></div>`);
+    }
+  });
+  $("meas").style.display = rows.length ? "" : "none"; $("meas").innerHTML = rows.join("");
+  // numeri
+  const sog = p.sog, cog = p.cog, hdg = p.hdg, rot = p.r;
+  $("dSog").innerHTML = (sog != null ? sog.toFixed(1) : "—") + "<small>kn</small>";
+  $("dCog").innerHTML = (cog != null ? Math.round(cog).toString().padStart(3, "0") : "—") + "<small>°</small>";
+  $("dHdg").innerHTML = Math.round(hdg).toString().padStart(3, "0") + "<small>°</small>";
+  $("dRot").innerHTML = (rot != null ? (rot > 0 ? "+" : "") + rot.toFixed(0) : "—") + "<small>°/m</small>";
+  const rf = $("rotFill"), rr = Math.max(-1, Math.min(1, (rot || 0) / 60));
+  rf.style.left = rr < 0 ? (50 + rr * 50) + "%" : "50%"; rf.style.width = Math.abs(rr) * 50 + "%"; rf.style.background = rr < 0 ? css("--prt") : css("--stb");
+  // velocità longitudinale e trasversali di prua e poppa (antenna = punto di riferimento), dritta positivo
+  if (sog != null){
+    const v = sog / KN, a = ((cog != null ? cog : hdg) - hdg) * D2R, w = (rot || 0) / 60 * D2R;
+    const vl = v * Math.cos(a), vt = v * Math.sin(a), vb = vt + w * M.d.bow, vs = vt - w * (M.d.loa - M.d.bow);
+    const lat = x => { const k = x * KN; return Math.abs(k) < 0.05 ? "0.0" : `<span style="color:${k > 0 ? css("--stb") : css("--prt")}">${Math.abs(k).toFixed(1)}<small style="font-size:11px;margin-left:1px">${k > 0 ? "▶" : "◀"}</small></span>`; };
+    $("dL").innerHTML = (vl * KN).toFixed(1); $("dB").innerHTML = lat(vb); $("dS").innerHTML = lat(vs);
+  } else { $("dL").textContent = $("dB").textContent = $("dS").textContent = "—"; }
+  const dp = dist(RIF, [p.lat, p.lon]); $("dP").textContent = dp < 1852 ? Math.round(dp) + "m" : (dp / 1852).toFixed(1) + "nm";
+  $("tNow").textContent = hhmmss(M.t0 + s * 1000) + ` · ${Math.floor(s / 60)}′${String(Math.floor(s % 60)).padStart(2, "0")}″`;
+  if (fol && !force) map.panTo([p.lat, p.lon], { animate: false });
+  if (fol && force) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15.5), { animate: false });
+  grCursor();
+}
+
+/* ---------------- grafico SOG / ROT sotto la barra del tempo ---------------- */
+const gr = $("gr"); let grImg = null;
+function grDraw(){
+  if (!M) return;
+  const W = gr.clientWidth, H = gr.clientHeight, dpr = window.devicePixelRatio || 1;
+  gr.width = W * dpr; gr.height = H * dpr;
+  const c = gr.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  c.fillStyle = css("--card"); c.fillRect(0, 0, W, H);
+  const X = t => t / dur * W, mid = H * 0.62;
+  const maxSog = Math.max(4, ...M.track.map(p => p.sog || 0)), maxRot = 40;
+  // ROT: barre verdi (dritta) e rosse (sinistra) attorno alla linea di mezzo
+  for (const p of M.track){ if (p.r == null) continue; const h = Math.max(-1, Math.min(1, p.r / maxRot)) * H * 0.34; c.fillStyle = p.r > 0 ? css("--stb") : css("--prt"); c.globalAlpha = .55; c.fillRect(X(p.s), mid, Math.max(1.2, W / M.track.length), -h); }
+  c.globalAlpha = 1; c.strokeStyle = css("--line"); c.beginPath(); c.moveTo(0, mid); c.lineTo(W, mid); c.stroke();
+  // SOG: linea
+  c.strokeStyle = css("--accent"); c.lineWidth = 2; c.beginPath();
+  M.track.forEach((p, i) => { const y = H - 3 - (p.sog || 0) / maxSog * (H - 8); i ? c.lineTo(X(p.s), y) : c.moveTo(X(p.s), y); }); c.stroke();
+  // passaggio dall'imboccatura
+  const xc = X((M.tc - M.t0) / 1000); c.strokeStyle = css("--muted"); c.setLineDash([3, 3]); c.beginPath(); c.moveTo(xc, 0); c.lineTo(xc, H); c.stroke(); c.setLineDash([]);
+  c.fillStyle = css("--muted"); c.font = "600 10px -apple-system,sans-serif"; c.fillText(`SOG max ${maxSog.toFixed(1)} kn`, 4, 11); c.fillText("ROT", 4, H - 4);
+  grImg = c.getImageData(0, 0, gr.width, gr.height);
+}
+function grCursor(){
+  if (!grImg) return;
+  const c = gr.getContext("2d"), dpr = window.devicePixelRatio || 1, W = gr.clientWidth, H = gr.clientHeight;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.putImageData(grImg, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const x = s / dur * W; c.fillStyle = "rgba(255,255,255,.08)"; c.fillRect(0, 0, x, H);
+  c.strokeStyle = css("--own"); c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke();
+}
+function scrub(e){ const r = gr.getBoundingClientRect(); s = Math.max(0, Math.min(dur, (e.clientX - r.left) / r.width * dur)); draw(); }
+let drag = false;
+$("grW").addEventListener("pointerdown", e => { drag = true; $("grW").setPointerCapture(e.pointerId); scrub(e); });
+$("grW").addEventListener("pointermove", e => { if (drag) scrub(e); });
+$("grW").addEventListener("pointerup", () => { drag = false; });
+window.addEventListener("resize", () => { if (M){ grDraw(); draw(); } });
+
+/* ---------------- comandi ---------------- */
+$("spd").innerHTML = SPEEDS.map(v => `<button data-v="${v}">${v}×</button>`).join("");
+const spdUi = () => document.querySelectorAll("#spd button").forEach(b => b.classList.toggle("on", +b.dataset.v === cfg.repSpd));
+document.querySelectorAll("#spd button").forEach(b => b.onclick = () => { cfg.repSpd = +b.dataset.v; saveCfg(); spdUi(); });
+spdUi();
+$("play").onclick = () => { if (!M) return; if (s >= dur) s = 0; playing = !playing; $("play").textContent = playing ? "❚❚" : "▶"; lastT = 0; };
+$("bBk").onclick = () => { s = Math.max(0, s - 30); draw(); };
+$("bFw").onclick = () => { s = Math.min(dur, s + 30); draw(); };
+$("bFol").onclick = () => { fol = !fol; $("bFol").classList.toggle("on", fol); draw(); };
+$("bMis").onclick = () => { misuraOn = !misuraOn; pendente = null; $("bMis").classList.toggle("on", misuraOn); hint(misuraOn ? "Tocca il primo punto (su una nave, segue la nave)" : ""); };
+$("bClr").onclick = () => { misure = []; pendente = null; $("bClr").style.display = "none"; draw(); };
+function hint(t){ $("hint").textContent = t; $("hint").style.display = t ? "" : "none"; }
+// tocco sulla carta in modalità misura: il punto si aggancia alla nave toccata, altrimenti resta fisso
+function tocco(e){
+  if (!misuraOn || !M) return;
+  const ll = [e.latlng.lat, e.latlng.lng], p = at(M.track, s);
+  let pt = { ll };
+  const loc = toLocal(p, ll);
+  if (inPoly(loc, frame(M.d))) pt = { ship: "own", x: loc[0], y: loc[1] };
+  else for (const o of M.oth){
+    const q = otherAt(o, s); if (!q) continue;
+    const d = o.d || { loa: 30, beam: 10, bow: 20, off: 0 }, l2 = toLocal(q, ll);
+    if (inPoly(l2, frame(d))){ pt = { ship: o.mmsi, x: l2[0], y: l2[1] }; break; }
+  }
+  if (!pendente){ pendente = [pt]; misure.push(pendente); hint("Tocca il secondo punto"); }
+  else { pendente.push(pt); pendente = null; hint("Tocca un altro punto per una nuova misura, oppure MISURA per finire"); if (misure.length > 4) misure.shift(); }
+  $("bClr").style.display = misure.length ? "" : "none";
+  draw();
+}
+let lastT = 0;
+function loop(t){
+  if (playing && M){
+    const dt = lastT ? Math.min((t - lastT) / 1000, 0.25) : 0;
+    s += dt * cfg.repSpd;
+    if (s >= dur){ s = dur; playing = false; $("play").textContent = "▶"; }
+    if (t - lastDraw > 45){ lastDraw = t; draw(); }
+  }
+  lastT = t; requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+look();
+carica().then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) apri(h); });
+}
+</script>
+</body>
+</html>

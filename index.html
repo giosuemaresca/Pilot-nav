@@ -237,6 +237,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
     <button id="bVrm" aria-label="VRM e EBL">VRM</button>
     <button id="bPts" aria-label="Punti e distanze"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button>
     <button id="bTrace" style="display:none" aria-label="Traccia banchina"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></button>
+    <button id="bMan" aria-label="Replay manovre"><svg viewBox="0 0 24 24"><path d="M4 18c3-1 4-6 8-6s5 4 8 3"/><path d="M8 4l4 4-4 4" /></svg></button>
     <button id="bLayer">SAT</button>
     <button id="bNight" aria-label="Notte"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
     <button id="bSet" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><path d="M10.14 5.05 L10.44 2.12 L13.56 2.12 L13.86 5.05 L15.60 5.76 L17.88 3.91 L20.09 6.12 L18.24 8.40 L18.95 10.14 L21.88 10.44 L21.88 13.56 L18.95 13.86 L18.24 15.60 L20.09 17.88 L17.88 20.09 L15.60 18.24 L13.86 18.95 L13.56 21.88 L10.44 21.88 L10.14 18.95 L8.40 18.24 L6.12 20.09 L3.91 17.88 L5.76 15.60 L5.05 13.86 L2.12 13.56 L2.12 10.44 L5.05 10.14 L5.76 8.40 L3.91 6.12 L6.12 3.91 L8.40 5.76 Z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -351,7 +352,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-06.28</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-11.29</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1346,6 +1347,7 @@ $("bFollow").onclick = e => { follow = !follow; e.currentTarget.classList.toggle
 map.on("dragstart", () => { follow = false; $("bFollow").classList.remove("on"); });
 $("bLayer").onclick = () => { cfg.sat = !cfg.sat; save(); map.removeLayer(cfg.sat ? osm : sat); (cfg.sat ? sat : osm).addTo(map); sea.bringToFront(); applyLook(); };
 $("bNight").onclick = () => { cfg.night = !cfg.night; save(); applyLook(); };
+$("bMan").onclick = () => { location.href = "manovre.html"; };          // replay delle manovre di entrata e uscita
 // ◎: mostra/nasconde i pallini della sagoma e i punti salvati (con le relative distanze)
 function applyPts(){
   $("bPts").classList.toggle("on", cfg.showPts);

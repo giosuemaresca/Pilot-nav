@@ -1,6 +1,6 @@
 // Cache offline: l'app e le tessere di carta già viste restano disponibili senza rete.
-const APP = "pilotnav-app-v3", TILES = "pilotnav-tiles-v1", MAX_TILES = 6000;
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png",
+const APP = "pilotnav-app-v4", TILES = "pilotnav-tiles-v1", MAX_TILES = 6000;
+const SHELL = ["./", "index.html", "manovre.html", "manifest.webmanifest", "icon-180.png",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"];
 const TILE_HOSTS = ["tile.openstreetmap.org", "tiles.openseamap.org", "server.arcgisonline.com"];

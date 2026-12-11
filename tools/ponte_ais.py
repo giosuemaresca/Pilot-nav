@@ -7,6 +7,9 @@ Legge in SOLA LETTURA il flusso NMEA dell'AIS (ABSC, 192.168.0.101:8058) e lo re
 all'app Pilot Nav su http://127.0.0.1:8766. Tailscale ("tailscale serve --bg 8766") lo pubblica in HTTPS
 sulla rete privata. La Dashboard piloti (porta 8765) non viene toccata.
 
+Le manovre per il replay (/manovre, /manovra) le registra la Dashboard piloti sullo stesso PC: il ponte le passa a Pilot Nav.
+Il ponte si aggiorna da solo da GitHub (controllo ogni 5 minuti) e riparte.
+
 Messo nella cartella della Dashboard piloti, usa come chiave lo stesso codice di accesso.txt:
 nell'app Pilot Nav, in Impostazioni -> AIS della stazione, scrivi quel codice nel campo "Chiave".
 
@@ -171,6 +174,55 @@ def snapshot():
     return out, ages
 
 
+# ---- manovre per il replay: le registra la Dashboard piloti (stesso PC), il ponte le passa a Pilot Nav ----
+DASHBOARD = "http://127.0.0.1:8765"
+
+
+def da_dashboard(percorso):
+    import urllib.request, urllib.error
+    try:
+        with urllib.request.urlopen(DASHBOARD + percorso, timeout=20) as r:
+            return 200, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return (404 if e.code == 404 else 502), "manovra non trovata" if e.code == 404 else f"dashboard: errore {e.code}"
+    except Exception as e:
+        return 502, f"dashboard non raggiungibile: {e}"
+
+
+# ---- aggiornamento automatico del ponte da GitHub ----
+RAW_URL = "https://raw.githubusercontent.com/giosuemaresca/pilot-nav/main/tools/ponte_ais.py"
+
+
+def aggiorna_loop():
+    import urllib.request, subprocess, hashlib
+    time.sleep(90)
+    while True:
+        try:
+            req = urllib.request.Request(RAW_URL + "?t=" + str(int(time.time())), headers={"Cache-Control": "no-cache"})
+            nuovo = urllib.request.urlopen(req, timeout=30).read()
+            attuale = Path(__file__).read_bytes()
+            if nuovo and b"def main" in nuovo and hashlib.sha1(nuovo).digest() != hashlib.sha1(attuale).digest():
+                compile(nuovo, "ponte_ais.py", "exec")
+                Path(__file__).with_name("ponte_ais_prima.py").write_bytes(attuale)
+                tmp = Path(__file__).with_suffix(".nuovo")
+                tmp.write_bytes(nuovo)
+                os.replace(tmp, Path(__file__))
+                print(time.strftime("%d/%m %H:%M"), "versione nuova del ponte scaricata: riavvio", flush=True)
+                exe = sys.executable
+                if os.name == "nt" and exe.lower().endswith("python.exe"):
+                    w = exe[:-10] + "pythonw.exe"
+                    exe = w if os.path.exists(w) else exe
+                flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0     # DETACHED_PROCESS | NEW_PROCESS_GROUP
+                subprocess.Popen([exe, str(Path(__file__)), "--attendi"] + [a for a in sys.argv[1:] if a != "--attendi"],
+                                 cwd=str(QUI), creationflags=flags, close_fds=True)
+                if reg["f"]:
+                    reg["f"].close()
+                os._exit(0)
+        except Exception as e:
+            print(time.strftime("%d/%m %H:%M"), "controllo aggiornamenti non riuscito:", e, flush=True)
+        time.sleep(300)
+
+
 class H(BaseHTTPRequestHandler):
     token = ""
 
@@ -206,6 +258,16 @@ class H(BaseHTTPRequestHandler):
                     lines = [l for s, l in state["buf"] if s > since]
                     body = json.dumps({"seq": state["seq"], "ships": len(state["pos"]), "lines": lines})
             return self.send(200, "application/json", body)
+        if u.path == "/manovre":
+            code, body = da_dashboard("/api/manovre")
+            return self.send(code, "application/json" if code == 200 else "text/plain", body)
+        if u.path == "/manovra":
+            rel = q.get("id", [""])[0]
+            if not re.fullmatch(r"\d{4}-\d\d/[\w.-]+\.json", rel):
+                return self.send(400, "text/plain", "id non valido")
+            from urllib.parse import quote
+            code, body = da_dashboard("/api/manovra?id=" + quote(rel))
+            return self.send(code, "application/json" if code == 200 else "text/plain", body)
         if u.path == "/":
             age = "mai" if not state["last"] else f"{time.time() - state['last']:.0f} s fa"
             conn = "collegato" if state["connected"] else "NON collegato"
@@ -242,13 +304,22 @@ def main():
     ap.add_argument("--feed-port", type=int, default=8058)
     ap.add_argument("--port", type=int, default=8766)
     ap.add_argument("--token", default="")
+    ap.add_argument("--attendi", action="store_true", help="dopo un aggiornamento: aspetta che la porta si liberi")
     a = ap.parse_args()
     H.token = a.token or codice_dashboard()
     print(time.strftime("%d/%m %H:%M"), "chiave:", "codice della dashboard" if H.token else "nessuna", flush=True)
     load_static()
     threading.Thread(target=save_static_loop, daemon=True).start()
     threading.Thread(target=feed_loop, args=(a.feed_host, a.feed_port), daemon=True).start()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
+    threading.Thread(target=aggiorna_loop, daemon=True).start()
+    for prova in range(60):
+        try:
+            srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
+            break
+        except OSError:
+            if not a.attendi or prova == 59:
+                raise
+            time.sleep(1)
     print(f"Ponte AIS attivo: http://127.0.0.1:{a.port}/", flush=True)
     srv.serve_forever()
 

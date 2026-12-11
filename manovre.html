@@ -26,6 +26,8 @@ button:active{transform:scale(.93)}
 .flt{display:flex;gap:6px;padding:8px 10px;flex-wrap:wrap}
 .flt button{background:var(--card);border:1px solid var(--line);border-radius:9px;height:36px;padding:0 12px;font-weight:700;font-size:14px}
 .flt button.on{background:rgba(79,195,247,.15);border-color:var(--accent);color:var(--accent)}
+.dflt{align-items:center;padding-top:0}.dflt span{color:var(--muted);font-size:13px}
+.dflt input{flex:1;min-width:0;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 6px;font-size:15px;height:36px;color-scheme:dark}
 #q{flex:1;min-width:140px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:16px}
 #rows{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 10px 20px}
 .day{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:14px 2px 6px;font-weight:700}
@@ -112,6 +114,7 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 <div id="lista">
   <div class="flt pflt"><button data-p="CIV">Civitavecchia</button><button data-p="FCO">Fiumicino · Ardea</button></div>
   <div class="flt"><button data-f="T" class="on">Tutte</button><button data-f="E">Entrate</button><button data-f="U">Uscite</button><input id="q" type="search" placeholder="Cerca nave" autocomplete="off"></div>
+  <div class="flt dflt"><span>Data</span><input id="dDa" type="date" aria-label="dal giorno"><span>–</span><input id="dA" type="date" aria-label="al giorno"><button id="dOggi">Oggi</button><button id="dX" aria-label="Tutte le date">✕</button></div>
   <div id="rows"><div id="msg">Caricamento…</div></div>
 </div>
 
@@ -185,6 +188,7 @@ const API_L = DASH ? "/api/manovre?" : "/manovre?", API_M = DASH ? "/api/manovra
 const VERSO = m => (m.porto || "CIV") === "CIV" && m.posto !== "SPM" ? (m.dir === "E" ? "ENTRATA" : "USCITA") : (m.dir === "E" ? "ORMEGGIO" : "DISORMEGGIO") + (m.posto ? " " + m.posto : "");
 const hhmm = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 const hhmmss = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Rome" });
+const giornoISO = ms => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });     // AAAA-MM-GG
 const giorno = ms => new Date(ms).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
 const TIPO = t => !t ? "" : t >= 70 && t < 80 ? "cargo" : t >= 80 && t < 90 ? "cisterna" : t >= 60 && t < 70 ? "passeggeri" : t === 52 ? "rimorchiatore" : t === 50 ? "pilotina" : t >= 40 && t < 50 ? "veloce" : "";
 
@@ -225,8 +229,10 @@ function diagHtml(){
 }
 function disegnaElenco(giorni){
   const q = $("q").value.trim().toUpperCase();
-  const v = elenco.filter(m => (m.porto || "CIV") === PORTO && (filtro === "T" || m.dir === filtro) && (!q || (m.name || "").toUpperCase().includes(q) || String(m.mmsi).includes(q)));
-  if (!v.length){ $("rows").innerHTML = diagHtml() + `<div id="msg">${elenco.length ? "Nessuna manovra con questo filtro." : (PORTO === "CIV" ? "Nessuna manovra registrata finora. Le entrate e le uscite dal porto di Civitavecchia vengono salvate in automatico" : "Nessuna manovra registrata finora. Gli ormeggi e i disormeggi a R1, R2 e al campo boe di Ardea vengono salvati in automatico") + (giorni ? ` e restano ${giorni} giorni` : "") + "."}</div>`; return; }
+  const da = $("dA").value && !$("dDa").value ? $("dA").value : $("dDa").value, a = $("dA").value || da;
+  const v = elenco.filter(m => (m.porto || "CIV") === PORTO && (filtro === "T" || m.dir === filtro) &&
+    (!da || (giornoISO(m.tc) >= da && giornoISO(m.tc) <= a)) && (!q || (m.name || "").toUpperCase().includes(q) || String(m.mmsi).includes(q)));
+  if (!v.length){ $("rows").innerHTML = diagHtml() + `<div id="msg">${elenco.length ? ($("dDa").value || $("dA").value ? "Nessuna manovra in queste date con questo filtro." : "Nessuna manovra con questo filtro.") : (PORTO === "CIV" ? "Nessuna manovra registrata finora. Le entrate e le uscite dal porto di Civitavecchia vengono salvate in automatico" : "Nessuna manovra registrata finora. Gli ormeggi e i disormeggi a R1, R2 e al campo boe di Ardea vengono salvati in automatico") + (giorni ? ` e restano ${giorni} giorni` : "") + "."}</div>`; return; }
   let h = "", g = "";
   for (const m of v){
     const gg = giorno(m.tc); if (gg !== g){ g = gg; h += `<div class="day">${esc(gg)}</div>`; }
@@ -238,6 +244,9 @@ function disegnaElenco(giorni){
 }
 document.querySelectorAll(".flt button[data-f]").forEach(b => b.onclick = () => { filtro = b.dataset.f; document.querySelectorAll(".flt button[data-f]").forEach(x => x.classList.toggle("on", x === b)); disegnaElenco(); });
 $("q").oninput = () => disegnaElenco();
+$("dDa").onchange = $("dA").onchange = () => disegnaElenco();
+$("dOggi").onclick = () => { $("dDa").value = $("dA").value = giornoISO(Date.now()); disegnaElenco(); };
+$("dX").onclick = () => { $("dDa").value = $("dA").value = ""; disegnaElenco(); };
 $("rows").onclick = e => { const r = e.target.closest(".mr"); if (r) apri(r.dataset.f); };
 
 /* ---------------- carta ---------------- */

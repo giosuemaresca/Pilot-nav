@@ -263,7 +263,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(code, "application/json" if code == 200 else "text/plain", body)
         if u.path == "/manovra":
             rel = q.get("id", [""])[0]
-            if not re.fullmatch(r"\d{4}-\d\d/[\w.-]+\.json", rel):
+            if not re.fullmatch(r"\d{4}-\d\d/(\d{4}-\d\d-\d\d/)?[\w.-]+\.json", rel):
                 return self.send(400, "text/plain", "id non valido")
             from urllib.parse import quote
             code, body = da_dashboard("/api/manovra?id=" + quote(rel))

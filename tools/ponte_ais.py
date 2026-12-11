@@ -178,10 +178,10 @@ def snapshot():
 DASHBOARD = "http://127.0.0.1:8765"
 
 
-def da_dashboard(percorso):
+def da_dashboard(percorso, attesa=20):
     import urllib.request, urllib.error
     try:
-        with urllib.request.urlopen(DASHBOARD + percorso, timeout=20) as r:
+        with urllib.request.urlopen(DASHBOARD + percorso, timeout=attesa) as r:
             return 200, r.read().decode("utf-8")
     except urllib.error.HTTPError as e:
         return (404 if e.code == 404 else 502), "manovra non trovata" if e.code == 404 else f"dashboard: errore {e.code}"
@@ -260,6 +260,13 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, "application/json", body)
         if u.path == "/manovre":
             code, body = da_dashboard("/api/manovre")
+            return self.send(code, "application/json" if code == 200 else "text/plain", body)
+        if u.path == "/riferimenti":
+            try:
+                la, lo = float(q.get("lat", [""])[0]), float(q.get("lon", [""])[0])
+            except ValueError:
+                return self.send(400, "text/plain", "coordinate non valide")
+            code, body = da_dashboard(f"/api/riferimenti?lat={la:.2f}&lon={lo:.2f}", 70)
             return self.send(code, "application/json" if code == 200 else "text/plain", body)
         if u.path == "/manovra":
             rel = q.get("id", [""])[0]

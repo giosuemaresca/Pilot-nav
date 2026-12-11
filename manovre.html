@@ -77,6 +77,10 @@ body.full #wTools{right:0;top:50%;margin-top:-150px;transform:translateX(calc(10
 body.full #wTools .tab{width:26px;height:64px;border-radius:12px 0 0 12px;border-right:0;margin-top:110px}
 body.full #wTools .tools{background:rgba(11,17,24,.6);padding:6px;border-radius:12px 0 0 12px}
 body.full.st #wTools{transform:none}
+#infoTop{display:none}
+body.full #infoTop{display:block;align-self:stretch;background:var(--panel);padding:0 4px 4px;border-bottom:1px solid var(--line)}
+body.full #infoTop #info{flex-direction:row;flex-wrap:wrap;gap:4px}
+body.full #wInfo{display:none!important}
 body.full #wInfo{position:absolute;left:0;top:50%;margin-top:-60px;z-index:600;display:flex;align-items:center;max-width:calc(100% - 40px);transform:translateX(calc(-100% + 26px))}
 body.full #wInfo .tab{width:26px;height:64px;border-radius:0 12px 12px 0;border-left:0}
 body.full #wInfo #info{padding-left:6px}
@@ -153,7 +157,7 @@ body.full #wInfo #info .pill{max-width:calc(100vw - 50px)}
     <div class="lat"><span class="k">POPPA</span><b id="dS">—</b></div>
     <div class="lat"><span class="k" id="kP">IMB.</span><b id="dP">—</b></div>
     <div id="rotbar"><b></b><i id="rotFill"></i></div>
-  </section><button class="tab" data-p="sd" aria-label="Dati">▾</button></div>
+  </section><div id="infoTop"></div><button class="tab" data-p="sd" aria-label="Dati">▾</button></div>
   <div id="mapw">
     <div id="map"></div>
     <div class="drw" id="wInfo"><div id="info">
@@ -226,7 +230,7 @@ const portoUi = () => {
   document.querySelector('.flt button[data-f="E"]').textContent = PORTO === "CIV" ? "Entrate" : "Ormeggi";
   document.querySelector('.flt button[data-f="U"]').textContent = PORTO === "CIV" ? "Uscite" : "Disormeggi";
 };
-document.querySelectorAll(".pflt button").forEach(b => b.onclick = () => { PORTO = b.dataset.p; cfg.repPorto = PORTO; saveCfg(); portoUi(); disegnaElenco(); });
+document.querySelectorAll(".pflt button").forEach(b => b.onclick = () => { PORTO = b.dataset.p; cfg.repPorto = PORTO; saveCfg(); portoUi(); disegnaElenco(); prepara_rif(); });
 portoUi();
 
 /* ---------------- elenco ---------------- */
@@ -686,30 +690,54 @@ function parseOverpass(j){
   return out;
 }
 // riferimenti attorno al porto della manovra: dalla memoria del telefono se già scaricati, altrimenti da Overpass
-async function loadFeats(){
-  const c = M ? (M.porto || "CIV") === "CIV" ? PUNTO1 : RIF : PUNTO1, chiave = "pilotnav-feats-rep";
-  try { const live = JSON.parse(localStorage.getItem("pilotnav-feats2") || "null"); if (live && live.feats && live.feats.length && dist(live.center, c) < 4000){ feats = live.feats; drawRefs(); draw(); return; } } catch(e){}
-  let cache = {}; try { cache = JSON.parse(localStorage.getItem(chiave) || "{}"); } catch(e){}
-  const k = c[0].toFixed(2) + "," + c[1].toFixed(2);
-  if (cache[k] && Date.now() - cache[k].t < 30 * 86400000){ feats = cache[k].feats; drawRefs(); draw(); return; }
-  if (featLoading) return;
-  featLoading = true; featErr = ""; feats = [];
-  const a = `(around:5000,${c[0].toFixed(5)},${c[1].toFixed(5)})`;
-  const q = `[out:json][timeout:25];(nwr["seamark:type"]${a};way["man_made"~"^(pier|breakwater|quay|groyne|dyke)$"]${a};way["natural"="coastline"]${a};` +
-            `nwr["natural"="water"]["water"~"^(harbour|basin|dock|lock|marina)$"]${a};way["waterway"="dock"]${a};nwr["harbour"="basin"]${a};);out geom;`;
-  for (const url of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]){
-    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 30000);
-    try {
-      const r = await fetch(url + "?data=" + encodeURIComponent(q), { signal: ctl.signal }); clearTimeout(to);
-      if (!r.ok){ featErr = "server " + r.status; continue; }
-      feats = parseOverpass(await r.json()); featErr = "";
-      cache[k] = { t: Date.now(), feats }; try { localStorage.setItem(chiave, JSON.stringify(cache)); } catch(e){}
-      try { if (!localStorage.getItem("pilotnav-feats2")) localStorage.setItem("pilotnav-feats2", JSON.stringify({ center: c, feats })); } catch(e){}
-      break;
-    } catch(e){ clearTimeout(to); featErr = e.name === "AbortError" ? "tempo scaduto" : "nessuna rete"; }
-  }
-  featLoading = false; drawRefs(); draw();
+// riferimenti della carta attorno a un punto: dalla memoria del telefono (anche quelli già scaricati da Pilot Nav in navigazione),
+// poi dalla Dashboard piloti, che li tiene già pronti sul PC (anche tramite il ponte AIS), e solo per ultimo da Overpass
+const featMem = {}, featWait = {};
+const fKey = c => c[0].toFixed(2) + "," + c[1].toFixed(2);
+async function getFeats(c){
+  const k = fKey(c), chiave = "pilotnav-feats-rep";
+  if (featMem[k]) return featMem[k];
+  if (featWait[k]) return featWait[k];
+  return featWait[k] = (async () => {
+    try { const live = JSON.parse(localStorage.getItem("pilotnav-feats2") || "null"); if (live && live.feats && live.feats.length && dist(live.center, c) < 4000) return featMem[k] = live.feats; } catch(e){}
+    let cache = {}; try { cache = JSON.parse(localStorage.getItem(chiave) || "{}"); } catch(e){}
+    if (cache[k] && cache[k].feats.length && Date.now() - cache[k].t < 30 * 86400000) return featMem[k] = cache[k].feats;
+    const salva = f => { if (f.length){ cache[k] = { t: Date.now(), feats: f }; try { localStorage.setItem(chiave, JSON.stringify(cache)); } catch(e){} } return featMem[k] = f; };
+    const [la, lo] = k.split(",");
+    // 1) dalla dashboard (o dal ponte, che la interroga sullo stesso PC)
+    if (DASH || base()){
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 60000);
+      try {
+        const r = await fetch(base() + (DASH ? "/api/riferimenti?" : "/riferimenti?") + `lat=${la}&lon=${lo}&` + key(), { signal: ctl.signal, cache: "no-store" });
+        clearTimeout(to);
+        if (r.ok){ const f = parseOverpass(await r.json()); if (f.length) return salva(f); }
+      } catch(e){ clearTimeout(to); }
+    }
+    // 2) direttamente da Overpass
+    const a = `(around:5000,${la},${lo})`;
+    const q = `[out:json][timeout:25];(nwr["seamark:type"]${a};way["man_made"~"^(pier|breakwater|quay|groyne|dyke)$"]${a};way["natural"="coastline"]${a};` +
+              `nwr["natural"="water"]["water"~"^(harbour|basin|dock|lock|marina)$"]${a};way["waterway"="dock"]${a};nwr["harbour"="basin"]${a};);out geom;`;
+    for (const url of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]){
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 30000);
+      try {
+        const r = await fetch(url + "?data=" + encodeURIComponent(q), { signal: ctl.signal }); clearTimeout(to);
+        if (!r.ok){ featErr = "server " + r.status; continue; }
+        featErr = ""; return salva(parseOverpass(await r.json()));
+      } catch(e){ clearTimeout(to); featErr = e.name === "AbortError" ? "tempo scaduto" : "nessuna rete"; }
+    }
+    return [];
+  })().finally(() => { delete featWait[k]; });
 }
+async function loadFeats(){
+  const c = M ? (M.porto || "CIV") === "CIV" ? PUNTO1 : RIF : PUNTO1;
+  if (!featMem[fKey(c)]){ featLoading = true; feats = []; drawRefs(); }
+  const f = await getFeats(c);
+  if (M && fKey((M.porto || "CIV") === "CIV" ? PUNTO1 : RIF) !== fKey(c)) return;    // nel frattempo è stata aperta un'altra manovra
+  feats = f; featLoading = false; drawRefs(); draw();
+}
+// appena si apre l'elenco si preparano i riferimenti del porto, così al replay sono già pronti
+const CENTRI = { CIV: [PUNTO1], FCO: [[41 + 45.160 / 60, 12 + 9.190 / 60], [41 + 33.672 / 60, 12 + 29.144 / 60]] };
+function prepara_rif(){ (CENTRI[PORTO] || []).forEach(c => getFeats(c).catch(() => {})); }
 
 /* ---------------- minuti di previsione e vettori ---------------- */
 function optUi(){ $("oPred").value = cfg.repPred; $("oVec").value = cfg.repVec; $("oTr").checked = cfg.repTr !== false; $("oRef").value = cfg.refMax; }
@@ -759,6 +787,9 @@ window.addEventListener("resize", () => { if (M){ grDraw(); draw(); } });
 /* ---------------- schermo intero ---------------- */
 function full(on){
   document.body.classList.toggle("full", on); $("bFull").classList.toggle("on", on);
+  // a schermo intero nave e meteo stanno nel cassetto in alto, insieme a velocità e ROT
+  const box = $("info"), dst = on ? $("infoTop") : $("wInfo");
+  if (on) dst.appendChild(box); else dst.insertBefore(box, dst.firstChild);
   ["sd", "sc", "st", "si"].forEach(c => document.body.classList.remove(c));
   const el = document.documentElement;
   try {
@@ -800,7 +831,7 @@ function loop(t){
 requestAnimationFrame(loop);
 
 look();
-carica().then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) apri(h); });
+carica().then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) apri(h); prepara_rif(); });
 // l'elenco e lo stato della registrazione si aggiornano da soli ogni 20 secondi (non durante un replay)
 setInterval(() => { if ($("lista").style.display !== "none" && !document.hidden){ const open = !!document.querySelector(".diag[open]"); carica().then(() => { if (open){ const d = document.querySelector(".diag"); if (d) d.open = true; } }); } }, 20000);
 }

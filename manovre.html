@@ -69,6 +69,10 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
 #dist .r b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#ffb74d}
 #dist .st,#opt .st{font-size:11.5px;color:var(--muted);padding-top:3px;line-height:1.35}
 #dist .row{display:flex;gap:5px;margin-top:5px}
+#distHd{display:flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0;font-size:13px}
+#distHd span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px}
+#distHd i{font-style:normal;font-size:16px;color:var(--muted)}
+#dist.min{right:auto;max-width:calc(100% - 84px)}#dist.min #distBody{display:none}
 #dist .row button{flex:1;background:var(--card);border:1px solid var(--line);border-radius:8px;height:32px;font-size:12px;font-weight:700;padding:0 4px;white-space:nowrap}
 #dist .row button#bDistX{flex:0 0 38px}
 #dist .row button.on{background:rgba(79,195,247,.2);border-color:var(--accent);color:var(--accent)}
@@ -137,8 +141,8 @@ body.night .leaflet-tile-pane{filter:brightness(.35) sepia(1) hue-rotate(-45deg)
       <button id="bNight">NOTTE</button>
     </div>
     <div id="hint"></div>
-    <div id="dist"><div id="distRows"></div><div class="st" id="distSt"></div>
-      <div class="row"><button id="bPick">Scegli punto</button><button id="bNear" class="on">Più vicino</button><button id="bRef">Tutto</button><button id="bDistX">✕</button></div></div>
+    <div id="dist"><div id="distHd"><b>Distanze</b><span id="distSum"></span><i id="distTg">▾</i></div><div id="distBody"><div id="distRows"></div><div class="st" id="distSt"></div>
+      <div class="row"><button id="bPick">Scegli punto</button><button id="bNear" class="on">Più vicino</button><button id="bRef">Tutto</button><button id="bDistX">✕</button></div></div></div>
     <div id="opt">
       <label>Previsione <span><input id="oPred" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
       <label>Vettori <span><input id="oVec" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
@@ -166,7 +170,7 @@ const D2R = Math.PI / 180, KN = 1.943844;
 const $ = id => document.getElementById(id);
 const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const cfg = {}; try { Object.assign(cfg, JSON.parse(localStorage.getItem("pilotnav") || "{}")); } catch(e){}
-const saveCfg = () => { try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); Object.assign(all, { sat: cfg.sat, night: cfg.night, repSpd: cfg.repSpd, repPorto: cfg.repPorto, repPred: cfg.repPred, repVec: cfg.repVec, repTr: cfg.repTr, refMax: cfg.refMax, refMode: cfg.refMode, repPts: cfg.repPts }); localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){} };
+const saveCfg = () => { try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); Object.assign(all, { repDistMin: cfg.repDistMin, sat: cfg.sat, night: cfg.night, repSpd: cfg.repSpd, repPorto: cfg.repPorto, repPred: cfg.repPred, repVec: cfg.repVec, repTr: cfg.repTr, refMax: cfg.refMax, refMode: cfg.refMode, repPts: cfg.repPts }); localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){} };
 const PUNTO1 = [42 + 6.617 / 60, 11 + 45.196 / 60];          // lato sud dell'imboccatura
 let RIF = PUNTO1;
 const SPEEDS = [1, 2, 4, 8, 16, 32];
@@ -359,7 +363,13 @@ function at(arr, t){
   const f = b.s > a.s ? Math.max(0, Math.min(1, (t - a.s) / (b.s - a.s))) : 0;
   return { lat: lerp(a.lat, b.lat, f), lon: lerp(a.lon, b.lon, f), hdg: lerpAng(a.hdg, b.hdg, f),
            sog: a.sog == null ? b.sog : b.sog == null ? a.sog : lerp(a.sog, b.sog, f), cog: a.cog == null ? b.cog : b.cog == null ? a.cog : lerpAng(a.cog, b.cog, f),
-           r: a.r == null ? b.r : b.r == null ? a.r : lerp(a.r, b.r, f), i };
+           r: rotTra(a, b, f), i, gap: b.s - a.s };
+}
+function rotTra(a, b, f){
+  const rr = a.r == null ? b.r : b.r == null ? a.r : lerp(a.r, b.r, f);
+  if (a.hu == null || b.hu == null || b.s - a.s <= 12) return rr;
+  const ri = (b.hu - a.hu) / (b.s - a.s) * 60;          // °/min tra i due dati
+  return aisRot(a.rot != null ? a.rot : null, ri);
 }
 // posizione di un'altra nave al tempo t: ferma = resta dov'è; in moto = sparisce se il dato è lontano più di 90 s
 function otherAt(o, t){
@@ -453,7 +463,8 @@ function draw(force){
     $("dL").innerHTML = (vl * KN).toFixed(1); $("dB").innerHTML = lat(vb); $("dS").innerHTML = lat(vs);
   } else { $("dL").textContent = $("dB").textContent = $("dS").textContent = "—"; }
   const dp = dist(RIF, [p.lat, p.lon]); $("dP").textContent = dp < 1852 ? Math.round(dp) + "m" : (dp / 1852).toFixed(1) + "nm";
-  $("tNow").textContent = hhmmss(M.t0 + s * 1000) + ` · ${Math.floor(s / 60)}′${String(Math.floor(s % 60)).padStart(2, "0")}″`;
+  $("tNow").innerHTML = hhmmss(M.t0 + s * 1000) + ` · ${Math.floor(s / 60)}′${String(Math.floor(s % 60)).padStart(2, "0")}″` +
+    (p.gap > 20 ? ` <span style="color:#ffb74d;font-size:12px">· dati AIS ogni ${p.gap < 90 ? Math.round(p.gap) + " s" : Math.round(p.gap / 60) + " min"}</span>` : "");
   if (fol && !force) map.panTo([p.lat, p.lon], { animate: false });
   if (fol && force) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15.5), { animate: false });
   grCursor();
@@ -557,8 +568,12 @@ function nearestOn(p, maxD, key, hdg){
   }
   return best && best.d <= maxD ? best : null;
 }
+$("distHd").onclick = () => { cfg.repDistMin = !cfg.repDistMin; saveCfg(); draw(); };
 function updateDist(p){
   const on = !!cfg.repPts, rows = [];
+  const minim = !!cfg.repDistMin && !picking;           // con "Scegli punto" il riquadro si riapre
+  $("dist").classList.toggle("min", minim); $("distTg").textContent = minim ? "▸" : "▾";
+  $("distSum").textContent = minim ? (sel.size ? sel.size + (sel.size === 1 ? " punto" : " punti") + " · tocca per aprire" : "tocca per aprire") : "tocca per chiudere";
   $("dist").style.display = on && (sel.size || picking) ? "block" : "none";
   if (!on) return;
   const tq = targetLL();

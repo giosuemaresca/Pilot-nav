@@ -218,7 +218,7 @@ let PORTO = QS.get("porto") || (DASH ? "CIV" : cfg.repPorto) || "CIV";
 const base = () => DASH ? "" : (cfg.aisUrl || "").trim().replace(/\/+$/, "");
 const key = () => !DASH && cfg.aisKey ? "k=" + encodeURIComponent(cfg.aisKey) : "";
 const API_L = DASH ? "/api/manovre?" : "/manovre?", API_M = DASH ? "/api/manovra?id=" : "/manovra?id=";
-const VERSO = m => (m.porto || "CIV") === "CIV" && m.posto !== "SPM" ? (m.dir === "E" ? "ENTRATA" : "USCITA") : (m.dir === "E" ? "ORMEGGIO" : "DISORMEGGIO") + (m.posto ? " " + m.posto : "");
+const VERSO = m => m.dir === "L" ? "IN DIRETTA" : (m.porto || "CIV") === "CIV" && m.posto !== "SPM" ? (m.dir === "E" ? "ENTRATA" : "USCITA") : (m.dir === "E" ? "ORMEGGIO" : "DISORMEGGIO") + (m.posto ? " " + m.posto : "");
 const hhmm = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 const hhmmss = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Rome" });
 const giornoISO = ms => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });     // AAAA-MM-GG
@@ -352,9 +352,46 @@ async function apri(file){
   const b = L.latLngBounds(M.track.map(p => [p.lat, p.lon])); map.fitBounds(b, { padding: [20, 20], animate: false });
   setTimeout(() => { map.invalidateSize(); grDraw(); draw(true); }, 60);
 }
+/* ---------------- Monitora nave: stessa vista, in diretta (aggiornata ogni 3 s) ---------------- */
+const LIVE = DASH ? QS.get("live") : null;
+let liveSegui = true, liveTimer = null;
+async function apriLive(primo){
+  let j = null;
+  try {
+    const r = await fetch("/api/live?mmsi=" + encodeURIComponent(LIVE), { cache: "no-store" });
+    if (r.status === 404){ if (primo){ $("title").textContent = "Nave non seguita"; $("lista").style.display = "flex"; $("replay").style.display = "none";
+      $("rows").innerHTML = `<div id="msg">Questa nave non è nella zona seguita per le manovre (5 miglia dal porto di Civitavecchia, 6 miglia da R1, R2 e Ardea), oppure non è stata ancora sentita dall'AIS.</div>`; } return; }
+    if (!r.ok) return;
+    j = await r.json();
+  } catch(e){ return; }
+  const prima = M, tAss = prima ? prima.t0 + s * 1000 : 0;
+  M = prepara(j); dur = M.track.length ? M.track[M.track.length - 1].s : 0;
+  dur = Math.max(dur, (M.t1 - M.t0) / 1000);
+  if (primo){
+    $("lista").style.display = "none"; $("replay").style.display = "flex";
+    initMap(); setTimeout(() => map.invalidateSize(), 50);
+    target = null; picking = false; playing = false; loadFeats();
+    $("title").textContent = (M.name || "MMSI " + M.mmsi) + " · in diretta";
+    RIF = M.rif || PUNTO1; $("kP").textContent = (M.porto || "CIV") === "CIV" && M.posto !== "SPM" ? "IMB." : (M.posto || "R1").slice(0, 5);
+    const b = L.latLngBounds(M.track.map(p => [p.lat, p.lon])); map.fitBounds(b, { padding: [20, 20], animate: false, maxZoom: 16 });
+  }
+  s = liveSegui ? dur : Math.max(0, Math.min(dur, (tAss - M.t0) / 1000));
+  const d = M.d, eta = Math.round((Date.now() - (M.ultimo || M.t1)) / 1000);
+  $("who").className = "pill" + ($("who").classList.contains("open") ? " open" : "");
+  $("who").innerHTML = `<b style="color:#00e676">● IN DIRETTA</b> · ${d.loa}×${d.beam} m · dato AIS ${eta < 120 ? eta + " s" : Math.round(eta / 60) + " min"} fa <span style="color:var(--muted)">ⓘ</span>` +
+    `<span class="x"><br>${M.draught ? "pescaggio " + M.draught + " m · " : ""}${TIPO(M.type) ? TIPO(M.type) + " · " : ""}MMSI ${M.mmsi}${M.dest ? " · per " + esc(M.dest) : ""}<br>ultimi 20 minuti: trascina sul grafico per rivederli</span>`;
+  metShow();
+  $("tA").textContent = hhmm(M.t0);
+  $("tB").innerHTML = liveSegui ? `<span style="color:#00e676;font-weight:700">diretta</span>` : `<button id="bLive" style="background:#00e676;color:#000;border:0;border-radius:6px;font-weight:800;padding:2px 8px">● torna in diretta</button>`;
+  if ($("bLive")) $("bLive").onclick = () => { liveSegui = true; playing = false; $("play").textContent = "▶"; apriLive(false); };
+  if (primo) setTimeout(() => { map.invalidateSize(); grDraw(); draw(true); }, 60); else { grDraw(); draw(); }
+}
+// toccando il grafico o i tasti del tempo si esce dalla diretta (si rivede il passato); "torna in diretta" la riprende
+function esciDiretta(){ if (LIVE && liveSegui){ liveSegui = false; $("tB").innerHTML = `<button id="bLive" style="background:#00e676;color:#000;border:0;border-radius:6px;font-weight:800;padding:2px 8px">● torna in diretta</button>`; $("bLive").onclick = () => { liveSegui = true; playing = false; $("play").textContent = "▶"; apriLive(false); }; } }
+
 $("met").onclick = () => $("who").onclick();
 $("who").onclick = () => { $("who").classList.toggle("open"); $("met").classList.toggle("open"); };
-$("bRel").onclick = () => { playing = false; $("replay").style.display = "none"; $("lista").style.display = "flex"; $("bRel").style.display = "none"; $("title").textContent = "Manovre"; history.replaceState(null, "", location.pathname); carica(); };
+$("bRel").onclick = () => { if (LIVE){ if (window.parent !== window) window.parent.postMessage("chiudiMonitora", "*"); else history.back(); return; } playing = false; $("replay").style.display = "none"; $("lista").style.display = "flex"; $("bRel").style.display = "none"; $("title").textContent = "Manovre"; history.replaceState(null, "", location.pathname); carica(); };
 
 function metShow(){
   const m = M.meteo;
@@ -779,7 +816,7 @@ function grCursor(){
   const x = s / dur * W; c.fillStyle = "rgba(255,255,255,.08)"; c.fillRect(0, 0, x, H);
   c.strokeStyle = css("--own"); c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke();
 }
-function scrub(e){ const r = gr.getBoundingClientRect(); s = Math.max(0, Math.min(dur, (e.clientX - r.left) / r.width * dur)); draw(); }
+function scrub(e){ esciDiretta(); const r = gr.getBoundingClientRect(); s = Math.max(0, Math.min(dur, (e.clientX - r.left) / r.width * dur)); draw(); }
 let drag = false;
 $("grW").addEventListener("pointerdown", e => { drag = true; $("grW").setPointerCapture(e.pointerId); scrub(e); });
 $("grW").addEventListener("pointermove", e => { if (drag) scrub(e); });
@@ -815,9 +852,9 @@ $("spd").innerHTML = SPEEDS.map(v => `<button data-v="${v}">${v}×</button>`).jo
 const spdUi = () => document.querySelectorAll("#spd button").forEach(b => b.classList.toggle("on", +b.dataset.v === cfg.repSpd));
 document.querySelectorAll("#spd button").forEach(b => b.onclick = () => { cfg.repSpd = +b.dataset.v; saveCfg(); spdUi(); });
 spdUi();
-$("play").onclick = () => { if (!M) return; if (s >= dur) s = 0; playing = !playing; $("play").textContent = playing ? "❚❚" : "▶"; lastT = 0; };
-$("bBk").onclick = () => { s = Math.max(0, s - 30); draw(); };
-$("bFw").onclick = () => { s = Math.min(dur, s + 30); draw(); };
+$("play").onclick = () => { if (!M) return; if (LIVE){ esciDiretta(); if (s >= dur - 0.5) s = Math.max(0, dur - 120); } if (s >= dur) s = 0; playing = !playing; $("play").textContent = playing ? "❚❚" : "▶"; lastT = 0; };
+$("bBk").onclick = () => { esciDiretta(); s = Math.max(0, s - 30); draw(); };
+$("bFw").onclick = () => { s = Math.min(dur, s + 30); if (LIVE && s >= dur - 0.5){ liveSegui = true; apriLive(false); } draw(); };
 $("bFol").onclick = () => { fol = !fol; $("bFol").classList.toggle("on", fol); draw(); };
 function hint(t){ $("hint").textContent = t; $("hint").style.display = t ? "" : "none"; }
 let lastT = 0;
@@ -825,7 +862,7 @@ function loop(t){
   if (playing && M){
     const dt = lastT ? Math.min((t - lastT) / 1000, 0.25) : 0;
     s += dt * cfg.repSpd;
-    if (s >= dur){ s = dur; playing = false; $("play").textContent = "▶"; }
+    if (s >= dur){ s = dur; playing = false; $("play").textContent = "▶"; if (LIVE){ liveSegui = true; apriLive(false); } }
     if (t - lastDraw > 45){ lastDraw = t; draw(); }
   }
   lastT = t; requestAnimationFrame(loop);
@@ -833,9 +870,12 @@ function loop(t){
 requestAnimationFrame(loop);
 
 look();
-carica().then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) apri(h); prepara_rif(); });
+if (LIVE){
+  $("bRel").style.display = ""; $("bRel").textContent = "Chiudi"; $("title").textContent = "Caricamento…";
+  apriLive(true); liveTimer = setInterval(() => { if (!document.hidden) apriLive(false); }, 3000);
+} else carica().then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) apri(h); prepara_rif(); });
 // l'elenco e lo stato della registrazione si aggiornano da soli ogni 20 secondi (non durante un replay)
-setInterval(() => { if ($("lista").style.display !== "none" && !document.hidden){ const open = !!document.querySelector(".diag[open]"); carica().then(() => { if (open){ const d = document.querySelector(".diag"); if (d) d.open = true; } }); } }, 20000);
+setInterval(() => { if (!LIVE && $("lista").style.display !== "none" && !document.hidden){ const open = !!document.querySelector(".diag[open]"); carica().then(() => { if (open){ const d = document.querySelector(".diag"); if (d) d.open = true; } }); } }, 20000);
 }
 </script>
 </body>

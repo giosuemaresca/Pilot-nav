@@ -218,7 +218,7 @@ let PORTO = QS.get("porto") || (DASH ? "CIV" : cfg.repPorto) || "CIV";
 const base = () => DASH ? "" : (cfg.aisUrl || "").trim().replace(/\/+$/, "");
 const key = () => !DASH && cfg.aisKey ? "k=" + encodeURIComponent(cfg.aisKey) : "";
 const API_L = DASH ? "/api/manovre?" : "/manovre?", API_M = DASH ? "/api/manovra?id=" : "/manovra?id=";
-const VERSO = m => m.dir === "L" ? "IN DIRETTA" : m.dir === "S" ? "MOVIMENTO" : (m.porto || "CIV") === "CIV" && m.posto !== "SPM" ? (m.dir === "E" ? "ENTRATA" : "USCITA") : (m.dir === "E" ? "ORMEGGIO" : "DISORMEGGIO") + (m.posto ? " " + m.posto : "");
+const VERSO = m => m.dir === "L" ? "IN DIRETTA" : m.dir === "S" ? "MOVIMENTI" : (m.porto || "CIV") === "CIV" && m.posto !== "SPM" ? (m.dir === "E" ? "ENTRATA" : "USCITA") : (m.dir === "E" ? "ORMEGGIO" : "DISORMEGGIO") + (m.posto ? " " + m.posto : "");
 const hhmm = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 const hhmmss = ms => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Rome" });
 const giornoISO = ms => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });     // AAAA-MM-GG

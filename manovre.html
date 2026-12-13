@@ -301,8 +301,7 @@ function diagHtml(){
     <p>Navi seguite qui: <b>${P.seguite || 0}</b> · dentro: ${esc((P.dentro || []).join(", ") || "nessuna")}</p>
     <p>In movimento in porto: ${esc((P.in_moto || []).join(", ") || "nessuna")}</p>
     <p>Manovre in corso: ${esc((P.aperte || []).join(", ") || "nessuna")}</p>
-    ${(diag.errori || []).length ? `<p style="color:#ff8a80">Errori:<br>${diag.errori.map(esc).join("<br>")}</p>` : ""}
-    <p>Ultimi eventi:<br>${(diag.eventi || []).map(esc).join("<br>") || "nessuno"}</p></details>`;
+    ${(diag.errori || []).length ? `<p style="color:#ff8a80">Errori:<br>${diag.errori.map(esc).join("<br>")}</p>` : ""}</details>`;
 }
 function disegnaElenco(giorni){
   const q = $("q").value.trim().toUpperCase();

@@ -344,12 +344,41 @@ $("dX").onclick = () => { $("dDa").value = $("dA").value = ""; disegnaElenco(); 
 $("rows").onclick = e => { const v = e.target.closest(".vb"); if (v){ e.stopPropagation(); vidDialog(v.dataset.v); return; } const r = e.target.closest(".mr"); if (r) apri(r.dataset.f); };
 
 /* ---------------- carta ---------------- */
+// carta OpenStreetMap "pulita": si tolgono le rotte dei traghetti (linee blu tratteggiate e i loro nomi) disegnate sul mare.
+// Ogni pixel che è un misto tra il colore del mare e il blu delle rotte torna colore del mare.
+const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+function pulisciRotte(c, w, h){
+  const im = c.getImageData(0, 0, w, h), p = im.data;
+  const W0 = 170, W1 = 211, W2 = 223, d0 = -68, d1 = -109, d2 = 32, dd = d0 * d0 + d1 * d1 + d2 * d2;
+  for (let i = 0; i < p.length; i += 4){
+    const v0 = p[i] - W0, v1 = p[i + 1] - W1, v2 = p[i + 2] - W2;
+    if (!v0 && !v1 && !v2) continue;
+    const a = (v0 * d0 + v1 * d1 + v2 * d2) / dd;
+    if (a <= 0.06 || a >= 1.15) continue;
+    const r0 = v0 - a * d0, r1 = v1 - a * d1, r2 = v2 - a * d2;
+    if (r0 * r0 + r1 * r1 + r2 * r2 < 256){ p[i] = W0; p[i + 1] = W1; p[i + 2] = W2; }
+  }
+  c.putImageData(im, 0, 0);
+}
+async function tesseraPulita(url){
+  const r = await fetch(url, { mode: "cors" }); if (!r.ok) throw new Error(r.status);
+  const b = await createImageBitmap(await r.blob()), cv = document.createElement("canvas"); cv.width = b.width; cv.height = b.height;
+  const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(b, 0, 0); b.close && b.close(); pulisciRotte(c, cv.width, cv.height);
+  return cv;
+}
+const CartaPulita = L.GridLayer.extend({
+  createTile(co, done){
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+    tesseraPulita(L.Util.template(OSM_URL, co)).then(t => { cv.getContext("2d").drawImage(t, 0, 0); done(null, cv); }).catch(e => done(e, cv));
+    return cv;
+  }
+});
 let map = null, osm, sat, sea;
 function initMap(){
   if (map) return;
   map = L.map("map", { zoomControl: false, maxZoom: 21, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 90, attributionControl: true, preferCanvas: true }).setView(RIF, 15);
   window._rep = { map: () => map, pt: k => ptMk[k] && map.latLngToContainerPoint(ptMk[k].getLatLng()), nave: () => ownP };      // usato solo per le prove
-  osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap", crossOrigin: "anonymous" });
+  osm = new CartaPulita({ maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
   sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 21, maxNativeZoom: 19, attribution: "Esri World Imagery", crossOrigin: "anonymous" });
   sea = L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 18, attribution: "© OpenSeaMap", crossOrigin: "anonymous" });
   (cfg.sat ? sat : osm).addTo(map); sea.addTo(map);
@@ -1213,10 +1242,14 @@ function vidTessere(){
 async function tesScarica(url){
   if (TES.has(url)) return;
   TES.set(url, 1);
-  const prova = async u => { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
+  const pulita = url.startsWith("https://tile.openstreetmap.org/");
+  const prova = async u => { if (pulita && u === url) return createImageBitmap(await tesseraPulita(u));
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
     try { const r = await fetch(u, { mode: "cors", cache: "force-cache", signal: ac.signal }); if (!r.ok) throw new Error(r.status); return await createImageBitmap(await r.blob()); } finally { clearTimeout(to); } };
   try { TES.set(url, await prova(url)); }
-  catch(e){ try { if (!DASH) throw e; TES.set(url, await prova("/api/tessera?u=" + encodeURIComponent(url))); } catch(e2){ TES.set(url, 2); } }
+  catch(e){ try { if (!DASH) throw e; const b = await prova("/api/tessera?u=" + encodeURIComponent(url));
+      if (pulita){ const cv = document.createElement("canvas"); cv.width = b.width; cv.height = b.height; const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(b, 0, 0); pulisciRotte(c, cv.width, cv.height); TES.set(url, await createImageBitmap(cv)); }
+      else TES.set(url, b); } catch(e2){ TES.set(url, 2); } }
   if (TES.size > 400){ for (const [u, b] of TES){ if (b === 1) continue; if (b && b.close) b.close(); TES.delete(u); if (TES.size < 250) break; } }
 }
 // aspetta (al massimo ms) le tessere che servono per l'inquadratura attuale

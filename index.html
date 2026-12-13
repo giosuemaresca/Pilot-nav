@@ -352,7 +352,7 @@ body.night #dwSvg .hullp{fill:#2a1010;stroke:#7a2e2e}
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-13.8</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-13.9</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -376,7 +376,35 @@ const st = { fixTimes: [], sogSrc: "", fix: null, sog: null, cog: null, acc: nul
 
 /* ---------------- carta ---------------- */
 const map = L.map("map", { zoomControl: false, maxZoom: 22, attributionControl: true, zoomSnap: 0.5 }).setView([42.094, 11.787], 14);
-const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
+// carta OpenStreetMap "pulita": senza le rotte dei traghetti (linee blu tratteggiate e i loro nomi) disegnate sul mare
+function osmPulita(opt){
+  const pulisci = (c, w, h) => {
+    const im = c.getImageData(0, 0, w, h), p = im.data, W0 = 170, W1 = 211, W2 = 223, d0 = -68, d1 = -109, d2 = 32, dd = d0 * d0 + d1 * d1 + d2 * d2;
+    for (let i = 0; i < p.length; i += 4){
+      const v0 = p[i] - W0, v1 = p[i + 1] - W1, v2 = p[i + 2] - W2;
+      if (!v0 && !v1 && !v2) continue;
+      const a = (v0 * d0 + v1 * d1 + v2 * d2) / dd;
+      if (a <= 0.06 || a >= 1.15) continue;
+      const r0 = v0 - a * d0, r1 = v1 - a * d1, r2 = v2 - a * d2;
+      if (r0 * r0 + r1 * r1 + r2 * r2 < 256){ p[i] = W0; p[i + 1] = W1; p[i + 2] = W2; }
+    }
+    c.putImageData(im, 0, 0);
+  };
+  const L2 = L.GridLayer.extend({
+    createTile(co, done){
+      const t = document.createElement("div"), url = L.Util.template("https://tile.openstreetmap.org/{z}/{x}/{y}.png", co);
+      const st = el => { el.style.width = el.style.height = "100%"; el.style.display = "block"; t.appendChild(el); };
+      fetch(url, { mode: "cors" })
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => createImageBitmap(b))
+        .then(b => { const cv = document.createElement("canvas"); cv.width = b.width; cv.height = b.height;
+          const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(b, 0, 0); pulisci(c, cv.width, cv.height); st(cv); done(null, t); })
+        .catch(() => { const im = new Image(); im.onload = () => done(null, t); im.onerror = e => done(e, t); im.src = url; st(im); });   // riserva: tessera normale (anche dalla memoria offline)
+      return t;
+    }
+  });
+  return new L2(opt);
+}
+const osm = osmPulita({ maxZoom: 22, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
 const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 22, maxNativeZoom: 19, attribution: "Esri World Imagery" });
 const sea = L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 18, attribution: "© OpenSeaMap" });
 (cfg.sat ? sat : osm).addTo(map); sea.addTo(map);

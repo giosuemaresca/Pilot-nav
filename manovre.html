@@ -1241,14 +1241,14 @@ function camAdatt(dtRep, st){
   if (cfg.repPts && sel.size) R = Math.max(R, Math.min(cfg.refMax, 300) + M.d.loa * 0.6);    // le distanze devono restare nell'inquadratura
   R = Math.min(R, 3500);
   const zt = Math.log2(156543.03 * Math.cos(p.lat * D2R) * half / R);
-  const az = st.z == null ? 1 : 1 - Math.exp(-dtRep / 40), ac = st.c == null ? 1 : 1 - Math.exp(-dtRep / 6);
+  const az = st.z == null ? 1 : 1 - Math.exp(-dtRep / 15), ac = st.c == null ? 1 : 1 - Math.exp(-dtRep / 5);   // zoom più reattivo
   st.z = st.z == null ? zt : st.z + (zt - st.z) * az;
   const av = v > 0.4 && p.cog != null ? Math.min(R * 0.3, v * 50) : 0;
   const c = offset(p.lat, p.lon, av * Math.sin((p.cog || 0) * D2R), av * Math.cos((p.cog || 0) * D2R));
   st.c = st.c == null ? c : [st.c[0] + (c[0] - st.c[0]) * ac, st.c[1] + (c[1] - st.c[1]) * ac];
   camMuovo = true;
   let zz = Math.max(12.5, Math.min(18.5, st.z));
-  if (!VID.on){ const zc = map.getZoom(); zz = Math.abs(zz - zc) >= 0.5 ? Math.round(zz * 2) / 2 : zc; }
+  if (!VID.on){ const zc = map.getZoom(); if (Math.abs(zz - zc) < 0.04) zz = zc; }      // continuo: solo i ritocchi invisibili si saltano
   try { map.setView(st.c, zz, { animate: false }); } finally { camMuovo = false; }
 }
 function vidCamera(dtRep){

@@ -1264,15 +1264,15 @@ function camAdatt(dtRep, st){
   const c = offset(p.lat, p.lon, av * Math.sin((p.cog || 0) * D2R), av * Math.cos((p.cog || 0) * D2R));
   st.c = st.c == null ? c : [st.c[0] + (c[0] - st.c[0]) * ac, st.c[1] + (c[1] - st.c[1]) * ac];
   camMuovo = true;
-  let zz = Math.max(12.5, Math.min(18.5, st.z));
-  if (!VID.on){
-    // sullo schermo lo zoom arriva al valore voluto con una curva morbida nel tempo reale (mezzo secondo), a ogni fotogramma:
-    // niente gradini, a qualsiasi velocità del replay
-    const ora = performance.now(), dtv = st.tv ? Math.min(0.2, (ora - st.tv) / 1000) : 0; st.tv = ora;
-    st.zv = st.zv == null ? zz : st.zv + (zz - st.zv) * (1 - Math.exp(-dtv / 0.5));
-    zz = st.zv;
-  }
-  try { vista(st.c, zz); } finally { camMuovo = false; }
+  try {
+    if (VID.on){ vista(st.c, Math.max(12.5, Math.min(18.5, st.z))); return; }      // video: zoom continuo (la carta la disegna il video)
+    // sullo schermo: zoom a livelli interi (carta nitida, 1:1) con l'animazione di zoom della carta, come le app di mappe;
+    // cambia solo quando serve davvero (differenza di almeno 0,7) e non più di una volta ogni 2 secondi; in mezzo la carta segue la nave
+    const zc = map.getZoom(), zt = Math.max(13, Math.min(18, Math.round(st.z))), ora = performance.now();
+    if (map._animatingZoom) return;
+    if (Math.abs(st.z - zc) >= 0.7 && zt !== zc && ora - (st.tz || 0) > 2000){ st.tz = ora; map.setView(st.c, zt, { animate: true }); }
+    else map.panTo(st.c, { animate: false });
+  } finally { camMuovo = false; }
 }
 function vidCamera(dtRep){
   camAdatt(dtRep, VID.cam);

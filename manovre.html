@@ -1171,20 +1171,20 @@ async function vidStart(){
   await tessere(2500);                                                        // tessere della carta
   if (VID.annulla) return;
   const mr = $("map").getBoundingClientRect();
-  const W = mr.width >= mr.height ? 1280 : 720, u = W / (mr.width >= mr.height ? 900 : 560);
+  const W = mr.width >= mr.height ? 1920 : 1080, u = W / (mr.width >= mr.height ? 900 : 560);       // massima qualità: Full HD
   const pal = { bg: css("--bg"), panel: css("--panel"), card: css("--card"), line: css("--line"), text: css("--text"), muted: css("--muted"), accent: css("--accent"),
     stb: css("--stb"), prt: css("--prt"), glass: document.body.classList.contains("chiaro") ? "rgba(255,255,255,.92)" : "rgba(16,24,33,.9)" };
   const m = M.meteo, meteo = m && m.valori ? Object.entries(m.valori).map(([k, v]) => `${k} ${v}`).join(" · ") + (m.ora ? ` (alle ${m.ora}${m.fonte ? ", " + m.fonte : ""})` : "") : "";
   const h1 = Math.round(40 * u), h2 = Math.round(58 * u), h3 = meteo ? Math.round(26 * u) : 0;
   const hm = Math.round(W * mr.height / mr.width), H = Math.round((h1 + h2 + h3 + hm) / 2) * 2;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  Object.assign(VID, { cv, c: cv.getContext("2d"), W, H, u, hm: H - h1 - h2 - h3, h1, h2, h3, pal, meteo, chunks: [], annulla: false, spd: VOPT.spd,
+  Object.assign(VID, { cv, c: cv.getContext("2d", { alpha: false }), W, H, u, hm: H - h1 - h2 - h3, h1, h2, h3, pal, meteo, chunks: [], annulla: false, spd: VOPT.spd,
     font: getComputedStyle(document.body).fontFamily || "sans-serif" });
   vidFrame();
   if (vidVeloce()){ try { await vidVeloceRun(); } catch(e){ console.error(e); if (!VID.annulla){ vidFine(); hint("Video non riuscito: " + (e.message || e)); setTimeout(() => hint(""), 5000); } } return; }
   const st = cv.captureStream(30);
   let rec;
-  try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 4e6 }); }
+  try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 12e6 }); }
   catch(e){ try { rec = new MediaRecorder(st); } catch(e2){ vidFine(); hint("Video non disponibile su questo browser"); setTimeout(() => hint(""), 3000); return; } }
   VID.rec = rec; VID.mime = rec.mimeType || mime;
   rec.ondataavailable = e => { if (e.data && e.data.size) VID.chunks.push(e.data); };
@@ -1213,10 +1213,11 @@ function vidTessere(){
 async function tesScarica(url){
   if (TES.has(url)) return;
   TES.set(url, 1);
-  const prova = async u => { const r = await fetch(u, { mode: "cors", cache: "force-cache" }); if (!r.ok) throw new Error(r.status); return createImageBitmap(await r.blob()); };
+  const prova = async u => { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
+    try { const r = await fetch(u, { mode: "cors", cache: "force-cache", signal: ac.signal }); if (!r.ok) throw new Error(r.status); return await createImageBitmap(await r.blob()); } finally { clearTimeout(to); } };
   try { TES.set(url, await prova(url)); }
   catch(e){ try { if (!DASH) throw e; TES.set(url, await prova("/api/tessera?u=" + encodeURIComponent(url))); } catch(e2){ TES.set(url, 2); } }
-  if (TES.size > 1500){ for (const [u, b] of TES){ if (b && b.close) b.close(); TES.delete(u); if (TES.size < 1000) break; } }
+  if (TES.size > 400){ for (const [u, b] of TES){ if (b === 1) continue; if (b && b.close) b.close(); TES.delete(u); if (TES.size < 250) break; } }
 }
 // aspetta (al massimo ms) le tessere che servono per l'inquadratura attuale
 async function tessere(ms){
@@ -1230,21 +1231,21 @@ async function vidVeloceRun(){
   if (!window.Mp4Muxer) await caricaScript("https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js");
   const W = VID.W, H = VID.H, FPS = 30;                                     // 20 fotogrammi al secondo: fluido e il doppio più veloce da creare
   let codec = null;
-  for (const c of ["avc1.640028", "avc1.4D0028", "avc1.42E028", "avc1.42001f"]){
-    try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 4e6, framerate: FPS }); if (r.supported){ codec = c; break; } } catch(e){}
+  for (const c of ["avc1.640033", "avc1.640032", "avc1.4D0033", "avc1.640028", "avc1.4D0028", "avc1.42E028"]){
+    try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 12e6, framerate: FPS }); if (r.supported){ codec = c; break; } } catch(e){}
   }
   if (!codec) throw new Error("H.264 non disponibile");
   const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: W, height: H }, fastStart: "in-memory" });
   let errore = null;
   const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { errore = e; } });
-  enc.configure({ codec, width: W, height: H, bitrate: 4e6, framerate: FPS, avc: { format: "avc" } });
+  enc.configure({ codec, width: W, height: H, bitrate: 12e6, bitrateMode: "variable", latencyMode: "quality", framerate: FPS, avc: { format: "avc" } });
   const passo = VID.spd / FPS, n = Math.ceil(dur / passo) + FPS;           // + 1 s fermo sull'ultimo fotogramma
   for (let k = 0; k < n; k++){
     if (VID.annulla) { try { enc.close(); } catch(e){} return; }
     if (errore) throw errore;
     const ds = Math.min(dur - s, k ? passo : 0); s += ds; if (k === 0) VID.ult = null;
     draw(); vidCamera(ds);
-    await tessere(4000);                                                     // tessere dell'inquadratura (già in memoria quasi sempre)
+    await tessere(20000);                                                     // tessere dell'inquadratura (già in memoria quasi sempre)
     const r = map._renderer; if (r && r._redraw){ r._redrawBounds = null; r._redraw(); }
     vidFrame();
     const vf = new VideoFrame(VID.cv, { timestamp: Math.round(k * 1e6 / FPS), duration: Math.round(1e6 / FPS) });

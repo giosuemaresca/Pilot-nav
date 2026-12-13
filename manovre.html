@@ -132,6 +132,38 @@ body.full #wInfo #info .pill{max-width:calc(100vw - 50px)}
 .lbl.m span{background:#ffd54f;color:#000;font-size:12px}
 .lbl.n span{background:#fff;color:#000;font-size:12px}
 .leaflet-control-attribution{font-size:9px}
+/* esportazione video */
+#vid{position:absolute;right:72px;top:6px;z-index:640;width:min(300px,calc(100% - 84px));background:rgba(16,24,33,.97);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:none;flex-direction:column;gap:2px;font-size:14px}
+#vid.show{display:flex}
+#vid label{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+#vid select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px;font-size:16px}
+#vid .st{font-size:11.5px;color:var(--muted);padding-top:3px;line-height:1.35}
+#vid button{margin-top:6px;height:38px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:800}
+#vid button.go{background:var(--accent);color:#000;border-color:var(--accent)}
+#rec{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:900;background:#c62828;color:#fff;font-weight:800;font-size:13px;padding:7px 10px 7px 12px;border-radius:20px;display:none;align-items:center;gap:10px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#rec.show{display:flex}
+#rec button{background:#fff;color:#c62828;border:0;border-radius:14px;font-weight:800;padding:3px 10px}
+body.rec #wTools,body.rec #dist,body.rec #opt{visibility:hidden}
+/* tema chiaro: dentro la Dashboard piloti quando il dispositivo è in modalità chiara (PC), stessi colori e stile della dashboard */
+body.chiaro{--bg:#f3f5f7;--panel:#ffffff;--card:#ffffff;--line:#e1e6eb;--text:#14202b;--muted:#5d6b78;--accent:#0e6e8c;--own:#ff9800;--stb:#2f8f5b;--prt:#c0392b;--glass:rgba(255,255,255,.94);--prog:rgba(14,110,140,.10)}
+body.chiaro,body.chiaro button,body.chiaro input,body.chiaro select{font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+body.chiaro .hdr{background:var(--bg);border-bottom:0}
+body.chiaro .mr{border-radius:14px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,32,43,.04)}
+body.chiaro .mr:hover{border-color:var(--accent)}
+body.chiaro .tg{color:#fff}
+body.chiaro .tg.E{background:#2f8f5b}body.chiaro .tg.U{background:#e07a2f}body.chiaro .tg.S{background:#0e6e8c}
+body.chiaro .flt button,body.chiaro .brow button,body.chiaro .hdr button{border-radius:20px}
+body.chiaro .flt button.on,body.chiaro .spd button.on,body.chiaro .tools button.on,body.chiaro #dist .row button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+body.chiaro .dflt input{color-scheme:light}
+body.chiaro .diag,body.chiaro #data>div{border:1px solid var(--line)}
+body.chiaro #data{background:var(--bg)}
+body.chiaro #data>div{border-radius:12px}
+body.chiaro .pill,body.chiaro .tools button,body.chiaro #dist,body.chiaro #opt,body.chiaro #vid,body.chiaro.full .drw>.tab{background:var(--glass);box-shadow:0 1px 4px rgba(20,32,43,.12)}
+body.chiaro.full #wTools .tools{background:rgba(243,245,247,.7)}
+body.chiaro #play,body.chiaro #bDistOk,body.chiaro #opt button,body.chiaro #vid button.go{color:#fff}
+body.chiaro #dist .r b{color:#e07a2f}
+body.chiaro #ctl{background:var(--bg)}
+
 @media (orientation:landscape) and (max-height:500px){
   #data{grid-template-columns:repeat(7,1fr)}#rotbar{grid-column:span 7}#data .v{font-size:19px}#data .lat b{font-size:16px}
   #grW{height:44px}.brow button{height:36px}
@@ -173,12 +205,21 @@ body.full #wInfo #info .pill{max-width:calc(100vw - 50px)}
       <button id="bOpt">MIN</button>
       <button id="bSat">SAT</button>
       <button id="bNight">NOTTE</button>
+      <button id="bVid">VIDEO</button>
       <button id="bFull" aria-label="Schermo intero">⛶</button>
     </div></div>
     <div id="hint"></div>
     <div id="dist"><div id="distRows"></div><div class="st" id="distSt"></div>
       <div class="row"><button id="bPick">Scegli punto</button><button id="bNear" class="on">Più vicino</button><button id="bRef">Tutto</button><button id="bDistX" aria-label="Togli le misure">✕</button></div>
       <button id="bDistOk">OK</button></div>
+    <div id="vid">
+      <label>Velocità <select id="vSpd"><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></label>
+      <label>Parti <select id="vDa"><option value="0">dall'inizio</option><option value="1">da qui</option></select></label>
+      <div class="st" id="vSt"></div>
+      <button class="go" id="vGo">● Registra video</button>
+      <button id="vClose">Chiudi</button>
+    </div>
+    <div id="rec"><span id="recT">Video…</span><button id="recX">Ferma</button></div>
     <div id="opt">
       <label>Previsione <span><input id="oPred" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
       <label>Vettori <span><input id="oVec" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
@@ -291,9 +332,9 @@ function initMap(){
   if (map) return;
   map = L.map("map", { zoomControl: false, maxZoom: 21, zoomSnap: 0.5, attributionControl: true, preferCanvas: true }).setView(RIF, 15);
   window._rep = { map: () => map, pt: k => ptMk[k] && map.latLngToContainerPoint(ptMk[k].getLatLng()), nave: () => ownP };      // usato solo per le prove
-  osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
-  sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 21, maxNativeZoom: 19, attribution: "Esri World Imagery" });
-  sea = L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 18, attribution: "© OpenSeaMap" });
+  osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap", crossOrigin: "anonymous" });
+  sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 21, maxNativeZoom: 19, attribution: "Esri World Imagery", crossOrigin: "anonymous" });
+  sea = L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 18, attribution: "© OpenSeaMap", crossOrigin: "anonymous" });
   (cfg.sat ? sat : osm).addTo(map); sea.addTo(map);
   L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(map);
   map.on("dragstart", () => { fol = false; $("bFol").classList.remove("on"); });
@@ -305,7 +346,10 @@ function initMap(){
 }
 $("bSat").onclick = () => { cfg.sat = !cfg.sat; saveCfg(); map.removeLayer(cfg.sat ? osm : sat); (cfg.sat ? sat : osm).addTo(map); sea.bringToFront(); look(); };
 $("bNight").onclick = () => { cfg.night = !cfg.night; saveCfg(); look(); };
-function look(){ document.body.classList.toggle("night", !!cfg.night); $("bNight").classList.toggle("on", !!cfg.night); $("bSat").classList.toggle("on", !!cfg.sat); palette(); resetG(); grDraw(); draw(); }
+// dentro la dashboard la pagina segue il tema del dispositivo come la dashboard: chiaro sul PC, scuro sul telefono in modalità scura
+const MQ_CHIARO = window.matchMedia ? matchMedia("(prefers-color-scheme: light)") : null;
+if (MQ_CHIARO && MQ_CHIARO.addEventListener) MQ_CHIARO.addEventListener("change", () => look());
+function look(){ document.body.classList.toggle("chiaro", DASH && !!(MQ_CHIARO && MQ_CHIARO.matches) && !cfg.night); document.body.classList.toggle("night", !!cfg.night); $("bNight").classList.toggle("on", !!cfg.night); $("bSat").classList.toggle("on", !!cfg.sat); palette(); resetG(); grDraw(); draw(); }
 
 /* ---------------- geometria ---------------- */
 function offset(lat, lon, e, n){ return [lat + n / 111320, lon + e / (111320 * Math.cos(lat * D2R))]; }
@@ -900,7 +944,7 @@ function grCursor(){
   if (!grImg) return;
   const c = gr.getContext("2d"), dpr = window.devicePixelRatio || 1, W = gr.clientWidth, H = gr.clientHeight;
   c.setTransform(1, 0, 0, 1, 0, 0); c.putImageData(grImg, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const x = s / dur * W; c.fillStyle = "rgba(255,255,255,.08)"; c.fillRect(0, 0, x, H);
+  const x = s / dur * W; c.fillStyle = css("--prog") || "rgba(255,255,255,.08)"; c.fillRect(0, 0, x, H);
   c.strokeStyle = css("--own"); c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke();
 }
 function scrub(e){ esciDiretta(); const r = gr.getBoundingClientRect(); s = Math.max(0, Math.min(dur, (e.clientX - r.left) / r.width * dur)); draw(); }
@@ -934,6 +978,183 @@ document.querySelectorAll(".drw>.tab").forEach(t => t.onclick = () => {
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("full")) full(false); });
 $("bRel").addEventListener("click", () => full(false));
 
+
+/* ---------------- video del replay ----------------
+   Si riproduce la manovra alla velocità scelta e ogni fotogramma si compone su una tela: nave, velocità, carta
+   (tessere, sagome, previsione, distanze e nomi così come sono sullo schermo), meteo e grafico SOG/ROT.
+   Il video si registra mentre scorre (MediaRecorder): a 16× una manovra di 25 minuti dura circa 1 minuto e mezzo. */
+const VID = { on: false };
+const vidMime = () => ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+  .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+function vidUi(){
+  $("vSpd").value = String([4, 8, 16, 32].includes(cfg.vidSpd) ? cfg.vidSpd : 16);
+  const ok = !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && vidMime());
+  const durV = M ? Math.ceil(dur / (+$("vSpd").value || 16)) : 0;
+  $("vSt").textContent = !ok ? "Questo browser non può registrare video." :
+    `Durata circa ${durV >= 60 ? Math.floor(durV / 60) + " min " : ""}${durV % 60} s, formato ${vidMime().includes("mp4") ? "MP4" : "WebM"}. ` +
+    "La carta resta com'è inquadrata adesso (con SEGUI la segue la nave). Durante la registrazione tieni la pagina aperta e lo schermo acceso.";
+  $("vGo").disabled = !ok;
+}
+$("bVid").onclick = () => { if (!M) return; vidUi(); $("opt").classList.remove("show"); $("bOpt").classList.remove("on"); $("vid").classList.toggle("show"); $("bVid").classList.toggle("on", $("vid").classList.contains("show")); };
+$("vClose").onclick = () => { $("vid").classList.remove("show"); $("bVid").classList.remove("on"); };
+$("vSpd").onchange = () => { cfg.vidSpd = +$("vSpd").value; try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); all.vidSpd = cfg.vidSpd; localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){} vidUi(); };
+$("vGo").onclick = () => vidStart();
+$("recX").onclick = () => vidStop(true);
+
+function rrect(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function fitTxt(c, t, maxW){ if (c.measureText(t).width <= maxW) return t; while (t.length > 1 && c.measureText(t + "…").width > maxW) t = t.slice(0, -1); return t + "…"; }
+// la carta com'è sullo schermo: tessere, tele di Leaflet (sagome, tracce, previsione, pallini) e le etichette
+function vidMappa(c, x0, y0, w, h){
+  const mr = $("map").getBoundingClientRect(), k = w / mr.width;
+  c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip();
+  c.fillStyle = "#aad3df"; c.fillRect(x0, y0, w, h);
+  const R = r => [x0 + (r.left - mr.left) * k, y0 + (r.top - mr.top) * k, r.width * k, r.height * k];
+  const tp = map.getPane("tilePane"), f = getComputedStyle(tp).filter;
+  if (f && f !== "none" && "filter" in c) c.filter = f;
+  for (const img of tp.querySelectorAll("img.leaflet-tile-loaded")){
+    if (!img.crossOrigin || !img.naturalWidth) continue;
+    const op = +getComputedStyle(img.parentElement.parentElement).opacity || 1; c.globalAlpha = op;
+    try { c.drawImage(img, ...R(img.getBoundingClientRect())); } catch(e){}
+  }
+  c.globalAlpha = 1; if ("filter" in c) c.filter = "none";
+  for (const cv of $("map").querySelectorAll(".leaflet-pane canvas")){ const r = cv.getBoundingClientRect(); if (r.width && r.height) try { c.drawImage(cv, ...R(r)); } catch(e){} }
+  // etichette (nomi delle navi, distanze, riferimenti)
+  for (const sp of $("map").querySelectorAll(".leaflet-marker-pane .lbl span")){
+    const r = sp.getBoundingClientRect(); if (!r.width || r.right < mr.left || r.left > mr.right || r.bottom < mr.top || r.top > mr.bottom) continue;
+    const cs = getComputedStyle(sp), [x, y, ww, hh] = R(r);
+    c.fillStyle = cs.backgroundColor; rrect(c, x, y, ww, hh, 4 * k); c.fill();
+    c.fillStyle = cs.color; c.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * k}px ${cs.fontFamily}`; c.textBaseline = "middle"; c.textAlign = "center";
+    c.fillText(sp.textContent, x + ww / 2, y + hh / 2);
+  }
+  // scala e fonti della carta
+  const sc = $("map").querySelector(".leaflet-control-scale-line");
+  if (sc){ const r = sc.getBoundingClientRect(), [x, y, ww, hh] = R(r); c.fillStyle = "rgba(255,255,255,.75)"; c.fillRect(x, y, ww, hh); c.strokeStyle = "#333"; c.lineWidth = 2 * k;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + hh); c.lineTo(x + ww, y + hh); c.lineTo(x + ww, y); c.stroke();
+    c.fillStyle = "#333"; c.font = `600 ${11 * k}px sans-serif`; c.textAlign = "left"; c.fillText(sc.textContent, x + 4 * k, y + hh / 2); }
+  c.font = `${Math.max(10, 9 * k)}px sans-serif`; c.textAlign = "right"; c.textBaseline = "bottom"; c.fillStyle = "rgba(0,0,0,.55)";
+  c.fillText((cfg.sat ? "Esri World Imagery" : "© OpenStreetMap") + " · © OpenSeaMap", x0 + w - 6, y0 + h - 4);
+  c.restore();
+}
+function vidFrame(){
+  const V = VID, c = V.c, W = V.W, u = V.u, pal = V.pal;
+  c.fillStyle = pal.bg; c.fillRect(0, 0, W, V.H);
+  c.textBaseline = "middle";
+  // riga 1: nave, manovra, ora
+  let y = 0;
+  c.fillStyle = pal.panel; c.fillRect(0, 0, W, V.h1);
+  c.textAlign = "left"; c.fillStyle = pal.text; c.font = `800 ${22 * u}px ${V.font}`;
+  const nome = (M.name || "MMSI " + M.mmsi), verso = VERSO(M), d = M.d;
+  c.fillText(fitTxt(c, nome, W * 0.42), 12 * u, V.h1 / 2);
+  const wn = Math.min(c.measureText(nome).width, W * 0.42);
+  c.font = `700 ${14 * u}px ${V.font}`; c.fillStyle = M.dir === "E" ? pal.stb : M.dir === "S" ? pal.accent : "#e07a2f";
+  c.fillText(verso, 22 * u + wn, V.h1 / 2);
+  const wv = c.measureText(verso).width;
+  c.fillStyle = pal.muted; c.font = `600 ${13 * u}px ${V.font}`;
+  const giornoTxt = new Date(M.tc).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Rome" });
+  c.fillText(fitTxt(c, `${giornoTxt} · ${d.loa}×${d.beam} m${TIPO(M.type) ? " · " + TIPO(M.type) : ""}${M.draught ? " · pescaggio " + M.draught + " m" : ""}`, W * 0.3), 32 * u + wn + wv, V.h1 / 2);
+  c.textAlign = "right"; c.fillStyle = pal.text; c.font = `800 ${20 * u}px ${V.font}`;
+  c.fillText(`${hhmmss(M.t0 + s * 1000)}  ${Math.floor(s / 60)}′${String(Math.floor(s % 60)).padStart(2, "0")}″`, W - 12 * u, V.h1 / 2);
+  y = V.h1;
+  // riga 2: i numeri come nel riquadro dati
+  const celle = [["SOG", "dSog"], ["COG", "dCog"], ["HDG", "dHdg"], ["ROT", "dRot"], ["LONG.", "dL"], ["PRUA", "dB"], ["POPPA", "dS"], [$("kP").textContent, "dP"]];
+  const cw = (W - 8 * u) / celle.length;
+  celle.forEach(([k, id], i) => {
+    const x = 4 * u + i * cw, el = $(id);
+    c.fillStyle = pal.card; rrect(c, x + 2 * u, y + 4 * u, cw - 4 * u, V.h2 - 8 * u, 8 * u); c.fill();
+    c.textAlign = "left"; c.fillStyle = pal.muted; c.font = `700 ${10.5 * u}px ${V.font}`; c.fillText(k, x + 9 * u, y + 15 * u);
+    const sm = el.querySelector("small"), col = el.querySelector("span[style]");
+    let val = el.textContent, unit = "";
+    if (sm && !col){ unit = sm.textContent; val = val.slice(0, val.length - unit.length); }
+    c.fillStyle = col ? col.style.color : pal.text; c.font = `800 ${23 * u}px ${V.font}`; c.fillText(val, x + 9 * u, y + V.h2 / 2 + 7 * u);
+    if (unit){ const vw = c.measureText(val).width; c.fillStyle = pal.muted; c.font = `600 ${11 * u}px ${V.font}`; c.fillText(unit, x + 12 * u + vw, y + V.h2 / 2 + 10 * u); }
+  });
+  // barra ROT
+  const rot = ownP && ownP.r != null ? ownP.r : 0, rr = Math.max(-1, Math.min(1, rot / 60)), by = y + V.h2 - 4 * u;
+  c.fillStyle = pal.line; c.fillRect(4 * u, by, W - 8 * u, 3 * u);
+  c.fillStyle = rr < 0 ? pal.prt : pal.stb; const mx = W / 2; c.fillRect(rr < 0 ? mx + rr * (W / 2 - 4 * u) : mx, by, Math.abs(rr) * (W / 2 - 4 * u), 3 * u);
+  y += V.h2;
+  // riga 3: meteo
+  if (V.h3){
+    c.fillStyle = pal.panel; c.fillRect(0, y, W, V.h3); c.textAlign = "left"; c.fillStyle = pal.text; c.font = `600 ${12.5 * u}px ${V.font}`;
+    c.fillText(fitTxt(c, V.meteo, W - 24 * u), 12 * u, y + V.h3 / 2); y += V.h3;
+  }
+  vidMappa(c, 0, y, W, V.hm); y += V.hm;
+  // distanze misurate (come nel riquadro delle distanze)
+  const righe = [...$("distRows").querySelectorAll(".r")].map(r => [r.querySelector("span") ? r.querySelector("span").textContent : "", r.querySelector("b") ? r.querySelector("b").textContent : ""]).filter(r => r[1]);
+  if (righe.length){
+    const lh = 19 * u, bw = Math.min(W * 0.5, 330 * u), bh = righe.length * lh + 10 * u, bx = 8 * u, byy = y - bh - 28 * u;
+    c.fillStyle = pal.glass; rrect(c, bx, byy, bw, bh, 10 * u); c.fill();
+    righe.forEach(([n, v], i) => { const yy = byy + 5 * u + lh * (i + .5);
+      c.textAlign = "left"; c.fillStyle = pal.text; c.font = `600 ${12 * u}px ${V.font}`; c.fillText(fitTxt(c, n, bw - 100 * u), bx + 8 * u, yy);
+      c.textAlign = "right"; c.fillStyle = "#e07a2f"; c.font = `800 ${15 * u}px ${V.font}`; c.fillText(v, bx + bw - 8 * u, yy); });
+  }
+  // grafico SOG / ROT con il cursore
+  if (gr.width && gr.height) try { c.drawImage(gr, 0, y, W, V.hg); } catch(e){}
+  c.textAlign = "right"; c.fillStyle = pal.muted; c.font = `600 ${10 * u}px ${V.font}`; c.fillText(`${hhmm(M.t0)} – ${hhmm(M.t1)}`, W - 6 * u, y + 9 * u);
+}
+function vidStart(){
+  if (!M || VID.on) return;
+  const mime = vidMime(); if (!mime) return;
+  $("vid").classList.remove("show"); $("bVid").classList.remove("on"); distMenu(false);
+  const mr = $("map").getBoundingClientRect();
+  // larghezza del video: 1280 se la carta è orizzontale, 720 se è verticale (telefono)
+  const W = mr.width >= mr.height ? 1280 : 720, u = W / (mr.width >= mr.height ? 900 : 560);
+  const hm = Math.round(W * mr.height / mr.width / 2) * 2;
+  const pal = { bg: css("--bg"), panel: css("--panel"), card: css("--card"), line: css("--line"), text: css("--text"), muted: css("--muted"), accent: css("--accent"),
+    stb: css("--stb"), prt: css("--prt"), glass: document.body.classList.contains("chiaro") ? "rgba(255,255,255,.92)" : "rgba(16,24,33,.9)" };
+  const m = M.meteo, meteo = m && m.valori ? Object.entries(m.valori).map(([k, v]) => `${k} ${v}`).join(" · ") + (m.ora ? ` (alle ${m.ora}${m.fonte ? ", " + m.fonte : ""})` : "") : "";
+  const h1 = Math.round(40 * u), h2 = Math.round(58 * u), h3 = meteo ? Math.round(26 * u) : 0, hg = Math.round(64 * u);
+  const H = Math.round((h1 + h2 + h3 + hm + hg) / 2) * 2;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  Object.assign(VID, { on: true, cv, c: cv.getContext("2d"), W, H, u, hm, h1, h2, h3, hg, pal, meteo, chunks: [], annulla: false,
+    font: getComputedStyle(document.body).fontFamily || "sans-serif" });
+  playing = false; $("play").textContent = "▶";
+  if ($("vDa").value === "0") s = 0;
+  VID.s0 = s; VID.spd = +$("vSpd").value || 16;
+  draw(); vidFrame();
+  const st = cv.captureStream(30);
+  let rec;
+  try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 3e6 }); }
+  catch(e){ try { rec = new MediaRecorder(st); } catch(e2){ VID.on = false; hint("Registrazione video non disponibile"); setTimeout(() => hint(""), 3000); return; } }
+  VID.rec = rec; VID.mime = rec.mimeType || mime;
+  rec.ondataavailable = e => { if (e.data && e.data.size) VID.chunks.push(e.data); };
+  rec.onstop = vidSalva;
+  document.body.classList.add("rec"); $("rec").classList.add("show");
+  rec.start(1000);
+  VID.t = 0; requestAnimationFrame(vidLoop);
+}
+function vidLoop(t){
+  if (!VID.on) return;
+  const dt = VID.t ? Math.min((t - VID.t) / 1000, 0.1) : 0; VID.t = t;
+  s = Math.min(dur, s + dt * VID.spd);
+  draw(); vidFrame();
+  const fatto = (s - VID.s0) / Math.max(1, dur - VID.s0);
+  $("recT").textContent = `● Video ${Math.round(fatto * 100)}% · ${hhmm(M.t0 + s * 1000)}`;
+  if (s >= dur){ setTimeout(() => vidStop(false), 600); return; }      // ultimo fotogramma tenuto un attimo
+  requestAnimationFrame(vidLoop);
+}
+function vidStop(annulla){
+  if (!VID.on) return;
+  VID.on = false; VID.annulla = annulla;
+  document.body.classList.remove("rec"); $("rec").classList.remove("show");
+  try { VID.rec.stop(); } catch(e){}
+  draw();
+}
+async function vidSalva(){
+  if (VID.annulla || !VID.chunks.length){ VID.chunks = []; return; }
+  const ext = VID.mime.includes("mp4") ? "mp4" : "webm", blob = new Blob(VID.chunks, { type: VID.mime.split(";")[0] }); VID.chunks = [];
+  const data = new Date(M.tc).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }), ora = hhmm(M.tc).replace(":", "");
+  const nome = `${(M.name || "MMSI " + M.mmsi).replace(/[^\w ]+/g, "").trim().replace(/ +/g, "_")}_${VERSO(M).split(" ")[0].toLowerCase()}_${data}_${ora}.${ext}`;
+  const file = new File([blob], nome, { type: blob.type });
+  // sul telefono si apre la condivisione (Salva video / File); altrimenti si scarica
+  if (/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })){
+    try { await navigator.share({ files: [file], title: nome }); return; } catch(e){ if (e && e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+  hint("Video salvato: " + nome); setTimeout(() => hint(""), 4000);
+}
+
 /* ---------------- comandi ---------------- */
 $("spd").innerHTML = SPEEDS.map(v => `<button data-v="${v}">${v}×</button>`).join("");
 const spdUi = () => document.querySelectorAll("#spd button").forEach(b => b.classList.toggle("on", +b.dataset.v === cfg.repSpd));
@@ -946,6 +1167,7 @@ $("bFol").onclick = () => { fol = !fol; $("bFol").classList.toggle("on", fol); d
 function hint(t){ $("hint").textContent = t; $("hint").style.display = t ? "" : "none"; }
 let lastT = 0;
 function loop(t){
+  if (VID.on){ lastT = t; requestAnimationFrame(loop); return; }
   if (playing && M){
     const dt = lastT ? Math.min((t - lastT) / 1000, 0.25) : 0;
     s += dt * cfg.repSpd;

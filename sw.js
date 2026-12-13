@@ -1,5 +1,5 @@
 // Cache offline: l'app e le tessere di carta già viste restano disponibili senza rete.
-const APP = "pilotnav-app-v7", TILES = "pilotnav-tiles-v1", MAX_TILES = 6000;
+const APP = "pilotnav-app-v8", TILES = "pilotnav-tiles-v1", MAX_TILES = 6000;
 const SHELL = ["./", "index.html", "manovre.html", "manifest.webmanifest", "icon-180.png",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"];
@@ -21,7 +21,8 @@ self.addEventListener("fetch", e => {
     // tessere: prima la cache, poi la rete
     e.respondWith(caches.open(TILES).then(async c => {
       const hit = await c.match(e.request);
-      if (hit) return hit;
+      // una tessera salvata senza CORS non serve a una richiesta CORS (il replay le usa per il video): si riprende dalla rete
+      if (hit && !(hit.type === "opaque" && e.request.mode === "cors")) return hit;
       try {
         const r = await fetch(e.request);
         if (r.ok || r.type === "opaque"){ c.put(e.request, r.clone()); if (++added % 200 === 0) trim(); }

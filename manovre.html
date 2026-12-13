@@ -183,6 +183,12 @@ body.chiaro #ctl{background:var(--bg)}
   #data{grid-template-columns:repeat(7,1fr)}#rotbar{grid-column:span 7}#data .v{font-size:19px}#data .lat b{font-size:16px}
   #grW{height:44px}.brow button{height:36px}
 }
+/* zone della carta (ancoraggi, schema di separazione) */
+.zl{background:none;border:0}
+.zl span{display:inline-block;transform:translate(-50%,-50%);font:600 11px -apple-system,"Segoe UI",sans-serif;color:#1d2b3a;background:rgba(255,255,255,.75);padding:0 4px;border-radius:4px;white-space:nowrap}
+.zl span.l{transform:translate(calc(-100% - 6px),-50%)}.zl span.r{transform:translate(8px,-50%)}.zl span.t{transform:translate(-50%,calc(-100% - 4px))}
+.zl-lontano .zl{display:none}
+body.night .leaflet-zone-pane{filter:brightness(.55) sepia(.6) hue-rotate(-30deg)}
 </style>
 </head>
 <body>
@@ -343,13 +349,48 @@ $("dOggi").onclick = () => { $("dDa").value = $("dA").value = giornoISO(Date.now
 $("dX").onclick = () => { $("dDa").value = $("dA").value = ""; disegnaElenco(); };
 $("rows").onclick = e => { const v = e.target.closest(".vb"); if (v){ e.stopPropagation(); vidDialog(v.dataset.v); return; } const r = e.target.closest(".mr"); if (r) apri(r.dataset.f); };
 
+// zone della carta come nella Dashboard piloti: Civitavecchia (zone di ancoraggio A e B, schema di separazione del traffico,
+// area di precauzione, zona della piattaforma) e Fiumicino / Ardea (zone di ancoraggio, safety zone R1-R2, area riservata,
+// campo boe, fonda Z1, check point). Dati dalle ordinanze, gli stessi della dashboard.
+const ZONE_CARTA = {"civ":{"zone_rada":{"A":[[42.0736,11.74995],[42.0818,11.764283],[42.0921,11.7531],[42.089583,11.733583]],"B":[[42.073633,11.77315],[42.05945,11.764483],[42.0736,11.74995],[42.0818,11.764283]]},"tss":{"separazione":[[[42.098398,11.680282],[42.111315,11.721715],[42.110485,11.722185],[42.097569,11.680752]],[[42.086709,11.689469],[42.106643,11.725169],[42.105924,11.725898],[42.085991,11.690198]]],"limiti":[[[42.110883,11.675433],[42.116,11.71995]],[[42.079733,11.697983],[42.103617,11.728767]]],"frecce":[[[42.106344,11.687084],[42.107932,11.694651],[42.108534,11.69232],[42.107932,11.694651],[42.106514,11.693091]],[[42.110402,11.706423],[42.11199,11.71399],[42.112592,11.711659],[42.11199,11.71399],[42.110571,11.712429]],[[42.105116,11.715582],[42.102212,11.708762],[42.102048,11.71122],[42.102212,11.708762],[42.103869,11.709811]],[[42.097725,11.698227],[42.094821,11.691407],[42.094657,11.693865],[42.094821,11.691407],[42.096478,11.692456]],[[42.087677,11.700941],[42.091551,11.70682],[42.09134,11.704368],[42.091551,11.70682],[42.08977,11.706249]],[[42.097536,11.7159],[42.10141,11.721779],[42.101199,11.719327],[42.10141,11.721779],[42.099629,11.721208]]],"precauzione":[[42.110283,11.753267],[42.101708,11.76601],[42.101599,11.7658],[42.10149,11.765589],[42.101383,11.765376],[42.101277,11.765163],[42.101172,11.764948],[42.101069,11.764732],[42.100968,11.764515],[42.100867,11.764296],[42.100769,11.764077],[42.100671,11.763856],[42.100575,11.763634],[42.100481,11.763411],[42.100387,11.763187],[42.100296,11.762962],[42.100206,11.762736],[42.100117,11.762508],[42.10003,11.76228],[42.099944,11.76205],[42.09986,11.76182],[42.099777,11.761589],[42.099696,11.761356],[42.099616,11.761123],[42.099538,11.760889],[42.099461,11.760654],[42.099386,11.760418],[42.099312,11.760181],[42.09924,11.759943],[42.099169,11.759705],[42.0991,11.759465],[42.099033,11.759225],[42.098967,11.758984],[42.098902,11.758742],[42.09884,11.7585],[42.098778,11.758257],[42.098719,11.758013],[42.098661,11.757768],[42.098604,11.757523],[42.098549,11.757277],[42.098496,11.75703],[42.098444,11.756783],[42.098394,11.756535],[42.098345,11.756287],[42.098299,11.756038],[42.098253,11.755788],[42.09821,11.755538],[42.098168,11.755288],[42.098127,11.755037],[42.098088,11.754785],[42.098051,11.754533],[42.098016,11.754281],[42.097982,11.754028],[42.097949,11.753775],[42.097919,11.753521],[42.09789,11.753267],[42.097862,11.753013],[42.097837,11.752759],[42.097813,11.752504],[42.09779,11.752249],[42.09777,11.751993],[42.097751,11.751738],[42.097733,11.751482],[42.097717,11.751226],[42.097703,11.75097],[42.097691,11.750714],[42.09768,11.750457],[42.097671,11.750201],[42.097663,11.749944],[42.097657,11.749687],[42.097653,11.74943],[42.097651,11.749174],[42.09765,11.748917],[42.097651,11.74866],[42.097653,11.748403],[42.097657,11.748146],[42.097663,11.747889],[42.097671,11.747633],[42.09768,11.747376],[42.097691,11.74712],[42.097703,11.746863],[42.097717,11.746607],[42.097733,11.746351],[42.097751,11.746095],[42.09777,11.74584],[42.09779,11.745585],[42.097813,11.745329],[42.097837,11.745075],[42.097862,11.74482],[42.09789,11.744566],[42.097919,11.744312],[42.097949,11.744058],[42.097982,11.743805],[42.098016,11.743553],[42.098051,11.7433],[42.098088,11.743048],[42.098127,11.742797],[42.098168,11.742546],[42.09821,11.742295],[42.098253,11.742045],[42.098299,11.741796],[42.098345,11.741547],[42.098394,11.741298],[42.098444,11.741051],[42.098496,11.740803],[42.098549,11.740557],[42.098604,11.740311],[42.098661,11.740065],[42.098719,11.739821],[42.098778,11.739577],[42.09884,11.739334],[42.098902,11.739091],[42.098967,11.738849],[42.099033,11.738608],[42.0991,11.738368],[42.099169,11.738129],[42.09924,11.73789],[42.099312,11.737652],[42.099386,11.737416],[42.099461,11.737179],[42.099538,11.736944],[42.099616,11.73671],[42.099696,11.736477],[42.099777,11.736245],[42.09986,11.736013],[42.099944,11.735783],[42.10003,11.735553],[42.100117,11.735325],[42.100206,11.735098],[42.100296,11.734872],[42.100387,11.734646],[42.100481,11.734422],[42.100575,11.734199],[42.100671,11.733977],[42.100769,11.733757],[42.100867,11.733537],[42.100968,11.733319],[42.101069,11.733101],[42.101172,11.732885],[42.101277,11.73267],[42.101383,11.732457],[42.10149,11.732245],[42.101599,11.732033],[42.101708,11.731824],[42.10182,11.731615],[42.101932,11.731408],[42.102046,11.731202],[42.102162,11.730998],[42.102278,11.730795],[42.102396,11.730593],[42.102516,11.730393],[42.102636,11.730194],[42.102758,11.729996],[42.102881,11.7298],[42.103006,11.729606],[42.103131,11.729412],[42.103258,11.729221],[42.103386,11.729031],[42.103515,11.728842],[42.103646,11.728655],[42.103778,11.728469],[42.103911,11.728285],[42.104045,11.728103],[42.10418,11.727922],[42.104317,11.727743],[42.104454,11.727565],[42.104593,11.727389],[42.104733,11.727215],[42.104874,11.727042],[42.105016,11.726871],[42.105159,11.726702],[42.105304,11.726534],[42.105449,11.726368],[42.105596,11.726204],[42.105743,11.726041],[42.105892,11.725881],[42.106041,11.725722],[42.106192,11.725564],[42.106344,11.725409],[42.106496,11.725255],[42.10665,11.725103],[42.106805,11.724953],[42.10696,11.724805],[42.107117,11.724659],[42.107274,11.724514],[42.107433,11.724371],[42.107592,11.72423],[42.107752,11.724091],[42.107913,11.723954],[42.108075,11.723819],[42.108238,11.723686],[42.108402,11.723555],[42.108567,11.723425],[42.108732,11.723298],[42.108898,11.723172],[42.109065,11.723049],[42.109233,11.722927],[42.109402,11.722808],[42.109571,11.72269],[42.109741,11.722574],[42.109912,11.722461],[42.110084,11.722349],[42.110256,11.72224],[42.110429,11.722132],[42.110603,11.722026],[42.110777,11.721923],[42.110952,11.721822],[42.111128,11.721722],[42.111304,11.721625],[42.111481,11.72153],[42.111659,11.721437],[42.111837,11.721346],[42.112016,11.721257],[42.112195,11.72117],[42.112375,11.721085],[42.112556,11.721003],[42.112736,11.720922],[42.112918,11.720844],[42.1131,11.720768],[42.113282,11.720694],[42.113465,11.720622],[42.113649,11.720552],[42.113832,11.720485],[42.114017,11.720419],[42.114201,11.720356],[42.114386,11.720295],[42.114572,11.720236],[42.114758,11.720179],[42.114944,11.720125],[42.11513,11.720073],[42.115317,11.720022],[42.115505,11.719975],[42.115692,11.719929],[42.11588,11.719885],[42.119483,11.748917],[42.110283,11.753267]],"torre":{"centro":[42.124783,11.7271],"raggio_m":926.0}}},"fco":{"sicurezza":[[41.748391,12.137422],[41.747984,12.137631],[41.747582,12.13786],[41.747187,12.138107],[41.746798,12.138372],[41.746417,12.138656],[41.746043,12.138957],[41.745677,12.139276],[41.745319,12.139611],[41.744971,12.139963],[41.744632,12.140331],[41.744303,12.140715],[41.743983,12.141114],[41.743675,12.141527],[41.743377,12.141955],[41.743091,12.142396],[41.742817,12.142851],[41.742554,12.143318],[41.742304,12.143797],[41.742066,12.144288],[41.741841,12.144789],[41.74163,12.1453],[41.741432,12.145822],[41.741247,12.146352],[41.741077,12.14689],[41.740921,12.147436],[41.740778,12.147989],[41.740651,12.148548],[41.740538,12.149113],[41.74044,12.149683],[41.740357,12.150257],[41.740288,12.150835],[41.739917,12.151165],[41.739516,12.151393],[41.73912,12.15164],[41.738732,12.151906],[41.73835,12.152189],[41.737976,12.152491],[41.73761,12.152809],[41.737253,12.153145],[41.736904,12.153497],[41.736565,12.153865],[41.736236,12.154248],[41.735917,12.154647],[41.735608,12.155061],[41.735311,12.155488],[41.735024,12.15593],[41.73475,12.156384],[41.734487,12.156851],[41.734237,12.15733],[41.733999,12.157821],[41.733775,12.158322],[41.733563,12.158834],[41.733365,12.159355],[41.733181,12.159885],[41.73301,12.160423],[41.732854,12.160969],[41.732712,12.161522],[41.732584,12.162082],[41.732471,12.162646],[41.732373,12.163216],[41.73229,12.16379],[41.732222,12.164368],[41.732168,12.164949],[41.73213,12.165531],[41.732108,12.166115],[41.7321,12.1667],[41.732108,12.167285],[41.73213,12.167869],[41.732168,12.168451],[41.732222,12.169032],[41.73229,12.16961],[41.732373,12.170184],[41.732471,12.170754],[41.732584,12.171318],[41.732712,12.171878],[41.732854,12.172431],[41.73301,12.172977],[41.733181,12.173515],[41.733365,12.174045],[41.733563,12.174566],[41.733775,12.175078],[41.733999,12.175579],[41.734237,12.17607],[41.734487,12.176549],[41.73475,12.177016],[41.735024,12.17747],[41.735311,12.177912],[41.735608,12.178339],[41.735917,12.178753],[41.736236,12.179152],[41.736565,12.179535],[41.736904,12.179903],[41.737253,12.180255],[41.73761,12.180591],[41.737976,12.180909],[41.73835,12.181211],[41.738732,12.181494],[41.73912,12.18176],[41.739516,12.182007],[41.739917,12.182235],[41.740325,12.182445],[41.740737,12.182635],[41.741155,12.182806],[41.741576,12.182958],[41.742001,12.183089],[41.742429,12.183201],[41.74286,12.183292],[41.743293,12.183364],[41.743728,12.183415],[41.744164,12.183445],[41.7446,12.183455],[41.745036,12.183445],[41.745472,12.183415],[41.745907,12.183364],[41.74634,12.183292],[41.746771,12.183201],[41.747199,12.183089],[41.747624,12.182958],[41.748045,12.182806],[41.748463,12.182635],[41.748875,12.182445],[41.749283,12.182235],[41.749684,12.182007],[41.75008,12.18176],[41.750468,12.181494],[41.75085,12.181211],[41.751224,12.180909],[41.75159,12.180591],[41.751947,12.180255],[41.752296,12.179903],[41.752635,12.179535],[41.752964,12.179152],[41.753283,12.178753],[41.753592,12.178339],[41.753889,12.177912],[41.754176,12.17747],[41.75445,12.177016],[41.754713,12.176549],[41.754963,12.17607],[41.755201,12.175579],[41.755425,12.175078],[41.755637,12.174566],[41.755835,12.174045],[41.756019,12.173515],[41.75619,12.172977],[41.756346,12.172431],[41.756488,12.171878],[41.756616,12.171318],[41.756729,12.170754],[41.756827,12.170184],[41.75691,12.16961],[41.756978,12.169032],[41.757349,12.168702],[41.757751,12.168474],[41.758146,12.168226],[41.758535,12.167961],[41.758917,12.167677],[41.759291,12.167376],[41.759657,12.167058],[41.760014,12.166722],[41.760362,12.16637],[41.760702,12.166002],[41.761031,12.165618],[41.76135,12.16522],[41.761658,12.164806],[41.761956,12.164378],[41.762242,12.163937],[41.762517,12.163482],[41.762779,12.163015],[41.76303,12.162536],[41.763267,12.162046],[41.763492,12.161544],[41.763704,12.161033],[41.763902,12.160512],[41.764086,12.159982],[41.764256,12.159443],[41.764413,12.158897],[41.764555,12.158344],[41.764682,12.157785],[41.764795,12.15722],[41.764894,12.15665],[41.764977,12.156076],[41.765045,12.155499],[41.765098,12.154918],[41.765136,12.154335],[41.765159,12.153751],[41.765167,12.153167],[41.765159,12.152582],[41.765136,12.151998],[41.765098,12.151415],[41.765045,12.150835],[41.764977,12.150257],[41.764894,12.149683],[41.764795,12.149113],[41.764682,12.148548],[41.764555,12.147989],[41.764413,12.147436],[41.764256,12.14689],[41.764086,12.146352],[41.763902,12.145822],[41.763704,12.1453],[41.763492,12.144789],[41.763267,12.144288],[41.76303,12.143797],[41.762779,12.143318],[41.762517,12.142851],[41.762242,12.142396],[41.761956,12.141955],[41.761658,12.141527],[41.76135,12.141114],[41.761031,12.140715],[41.760702,12.140331],[41.760362,12.139963],[41.760014,12.139611],[41.759657,12.139276],[41.759291,12.138957],[41.758917,12.138656],[41.758535,12.138372],[41.758146,12.138107],[41.757751,12.13786],[41.757349,12.137631],[41.756942,12.137422],[41.756529,12.137231],[41.756112,12.13706],[41.755691,12.136909],[41.755266,12.136777],[41.754837,12.136666],[41.754406,12.136574],[41.753973,12.136503],[41.753539,12.136452],[41.753103,12.136421],[41.752667,12.136411],[41.75223,12.136421],[41.751795,12.136452],[41.75136,12.136503],[41.750927,12.136574],[41.750496,12.136666],[41.750068,12.136777],[41.749643,12.136909],[41.749221,12.13706],[41.748804,12.137231]],"riservata":[[41.76215,12.120467],[41.772933,12.171533],[41.794033,12.196767],[41.787417,12.225667],[41.76625,12.225667],[41.747117,12.183333],[41.7405,12.14915],[41.729883,12.120467]],"r1":[41.752667,12.153167],"r2":[41.7446,12.1667],"zona_a":[[41.8073,12.103117],[41.807367,12.118117],[41.775683,12.13475],[41.770667,12.118067]],"zona_b":[[41.722333,12.156433],[41.722333,12.173117],[41.699017,12.2015],[41.694033,12.1831]],"r3":[41.5612,12.485733],"z1":[41.56,12.455],"a1":[41.533333,12.455],"check":[41.680283,11.986433],"check_nm":1.0}};
+function zoneCarta(map){
+  const Z = ZONE_CARTA, MN = 1852, MAG = "#b5179e", BLU = "#3b6fd4", ROS = "#c0392b", VER = "#2f8f3b";
+  map.createPane("zone"); map.getPane("zone").style.zIndex = 350; map.getPane("zone").style.pointerEvents = "none";
+  const g = L.layerGroup().addTo(map), o = x => Object.assign({ pane: "zone", interactive: false }, x);
+  const et = (p, t, cls) => L.marker(p, { pane: "zone", interactive: false, keyboard: false, icon: L.divIcon({ className: "zl", iconSize: null, html: `<span class="${cls || ""}">${t}</span>` }) }).addTo(g);
+  const ovest = P => P.reduce((m, q) => q[1] < m[1] ? q : m), est = P => P.reduce((m, q) => q[1] > m[1] ? q : m), cen = P => [P.reduce((a, q) => a + q[0], 0) / P.length, P.reduce((a, q) => a + q[1], 0) / P.length];
+  // Civitavecchia
+  const C = Z.civ, nomi = { A: "Zona di ancoraggio A", B: "Zona di ancoraggio B · merci pericolose" };
+  for (const [k, P] of Object.entries(C.zone_rada)){ L.polygon(P, o({ color: k === "B" ? ROS : BLU, weight: 1.5, dashArray: "6 4", fillOpacity: 0.05 })).addTo(g); et(cen(P), nomi[k]); }
+  const T = C.tss;
+  L.polygon(T.precauzione, o({ color: MAG, weight: 1.4, dashArray: "8 5", fill: false })).addTo(g);
+  L.circle(T.torre.centro, o({ radius: T.torre.raggio_m, color: MAG, weight: 1.2, dashArray: "3 5", fill: false })).addTo(g);
+  T.separazione.forEach(P => L.polygon(P, o({ color: MAG, weight: 0.5, fillColor: MAG, fillOpacity: 0.35 })).addTo(g));
+  T.limiti.forEach(P => L.polyline(P, o({ color: MAG, weight: 1.2, dashArray: "8 5" })).addTo(g));
+  T.frecce.forEach(P => L.polyline(P, o({ color: MAG, weight: 2.5, opacity: 0.9 })).addTo(g));
+  // Fiumicino e Ardea
+  const F = Z.fco, r05 = 0.5 / 60;
+  L.polygon(F.zona_a, o({ color: BLU, weight: 1.5, dashArray: "6 4", fillOpacity: 0.07 })).addTo(g); et(ovest(F.zona_a), "Zona di ancoraggio A", "l");
+  L.polygon(F.zona_b, o({ color: BLU, weight: 1.5, dashArray: "6 4", fillOpacity: 0.07 })).addTo(g); et(est(F.zona_b), "Zona di ancoraggio B", "r");
+  if (F.riservata){ L.polygon(F.riservata, o({ color: ROS, weight: 1.3, dashArray: "8 6", fill: false })).addTo(g); et(F.riservata.reduce((m, q) => q[0] > m[0] ? q : m), "Area riservata (condotte)", "t"); }
+  if (F.sicurezza){ L.polygon(F.sicurezza, o({ color: "#a52a2a", weight: 1.6, fillColor: ROS, fillOpacity: 0.05 })).addTo(g); et(ovest(F.sicurezza), "Safety zone R1-R2 (0,75 mn)", "l"); }
+  for (const [k, c] of [["SPM R1", F.r1], ["SPM R2", F.r2], ["Campo boe Ardea (R3)", F.r3]]){ L.circleMarker(c, o({ radius: 6, color: "#111", weight: 2, fillColor: "#ffd400", fillOpacity: 1 })).addTo(g); et(c, k, "r"); }
+  L.circle(F.r3, o({ radius: 0.5 * MN, color: MAG, weight: 1.2, dashArray: "4 5", fill: false })).addTo(g);
+  const kw = Math.cos(F.z1[0] * Math.PI / 180);
+  L.circle(F.z1, o({ radius: 0.5 * MN, color: BLU, weight: 1.5, dashArray: "6 4", fillOpacity: 0.07 })).addTo(g); et([F.z1[0], F.z1[1] - r05 / kw], "Fonda Z1", "l");
+  L.circle(F.a1, o({ radius: 0.5 * MN, color: VER, weight: 1.2, dashArray: "6 4", fillOpacity: 0.04 })).addTo(g); et([F.a1[0], F.a1[1] - r05 / kw], "Check point A1", "l");
+  if (F.check){ L.circle(F.check, o({ radius: F.check_nm * MN, color: VER, weight: 1.2, dashArray: "6 4", fillOpacity: 0.04 })).addTo(g);
+    et([F.check[0], F.check[1] - F.check_nm / 60 / Math.cos(F.check[0] * Math.PI / 180)], "Check point", "l"); }
+  // i nomi delle zone solo da vicino
+  const vis = () => map.getContainer().classList.toggle("zl-lontano", map.getZoom() < 12);
+  map.on("zoomend", vis); vis();
+  return g;
+}
 /* ---------------- carta ---------------- */
-// carta OpenStreetMap "pulita": si tolgono le rotte dei traghetti (linee blu tratteggiate e i loro nomi) disegnate sul mare.
-// Ogni pixel che è un misto tra il colore del mare e il blu delle rotte torna colore del mare.
-const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+// carte "pulite": da OpenStreetMap si tolgono le rotte dei traghetti (linee blu tratteggiate e nomi), da OpenSeaMap lo schema
+// di separazione del traffico e le zone di ancoraggio originali (viola): al loro posto si disegnano quelli aggiornati delle ordinanze
 function pulisciRotte(c, w, h){
-  const im = c.getImageData(0, 0, w, h), p = im.data;
-  const W0 = 170, W1 = 211, W2 = 223, d0 = -68, d1 = -109, d2 = 32, dd = d0 * d0 + d1 * d1 + d2 * d2;
+  const im = c.getImageData(0, 0, w, h), p = im.data, W0 = 170, W1 = 211, W2 = 223, d0 = -68, d1 = -109, d2 = 32, dd = d0 * d0 + d1 * d1 + d2 * d2;
   for (let i = 0; i < p.length; i += 4){
     const v0 = p[i] - W0, v1 = p[i + 1] - W1, v2 = p[i + 2] - W2;
     if (!v0 && !v1 && !v2) continue;
@@ -360,28 +401,46 @@ function pulisciRotte(c, w, h){
   }
   c.putImageData(im, 0, 0);
 }
-async function tesseraPulita(url){
-  const r = await fetch(url, { mode: "cors" }); if (!r.ok) throw new Error(r.status);
+function pulisciTSS(c, w, h){
+  const im = c.getImageData(0, 0, w, h), p = im.data;
+  for (let i = 0; i < p.length; i += 4){
+    if (!p[i + 3]) continue;
+    if (Math.abs(p[i] - 197) < 32 && Math.abs(p[i + 1] - 128) < 30 && p[i + 2] > 220) p[i + 3] = 0;     // viola del TSS di OpenSeaMap
+  }
+  c.putImageData(im, 0, 0);
+}
+const URL_OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png", URL_SEA = "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png";
+const pulitore = url => url.startsWith("https://tile.openstreetmap.org/") ? pulisciRotte : url.startsWith("https://tiles.openseamap.org/") ? pulisciTSS : null;
+async function tesseraPulita(url, via){
+  const r = await fetch(via || url, { mode: "cors" }); if (!r.ok) throw new Error(r.status);
   const b = await createImageBitmap(await r.blob()), cv = document.createElement("canvas"); cv.width = b.width; cv.height = b.height;
-  const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(b, 0, 0); b.close && b.close(); pulisciRotte(c, cv.width, cv.height);
+  const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(b, 0, 0); b.close && b.close();
+  const f = pulitore(url); if (f) f(c, cv.width, cv.height);
   return cv;
 }
-const CartaPulita = L.GridLayer.extend({
-  createTile(co, done){
-    const cv = document.createElement("canvas"); cv.width = cv.height = 256;
-    tesseraPulita(L.Util.template(OSM_URL, co)).then(t => { cv.getContext("2d").drawImage(t, 0, 0); done(null, cv); }).catch(e => done(e, cv));
-    return cv;
-  }
-});
+function stratoPulito(tpl, opt){
+  const L2 = L.GridLayer.extend({
+    createTile(co, done){
+      const t = document.createElement("div"), url = L.Util.template(tpl, co);
+      const st = el => { el.style.width = el.style.height = "100%"; el.style.display = "block"; t.appendChild(el); };
+      tesseraPulita(url).then(cv => { st(cv); done(null, t); })
+        .catch(() => { const im = new Image(); im.onload = () => done(null, t); im.onerror = e => done(e, t); im.src = url; st(im); });   // riserva: tessera normale (anche dalla memoria offline)
+      return t;
+    }
+  });
+  return new L2(opt);
+}
+const osmPulita = opt => stratoPulito(URL_OSM, opt), seaPulita = opt => stratoPulito(URL_SEA, opt);
 let map = null, osm, sat, sea;
 function initMap(){
   if (map) return;
   map = L.map("map", { zoomControl: false, maxZoom: 21, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 90, attributionControl: true, preferCanvas: true }).setView(RIF, 15);
   window._rep = { map: () => map, pt: k => ptMk[k] && map.latLngToContainerPoint(ptMk[k].getLatLng()), nave: () => ownP };      // usato solo per le prove
-  osm = new CartaPulita({ maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
+  osm = osmPulita({ maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
   sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 21, maxNativeZoom: 19, attribution: "Esri World Imagery", crossOrigin: "anonymous" });
-  sea = L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 18, attribution: "© OpenSeaMap", crossOrigin: "anonymous" });
+  sea = seaPulita({ maxZoom: 21, maxNativeZoom: 18, attribution: "© OpenSeaMap" });
   (cfg.sat ? sat : osm).addTo(map); sea.addTo(map);
+  zoneCarta(map);
   L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(map);
   map.on("dragstart", () => { fol = false; $("bFol").classList.remove("on"); });
   map.on("zoomstart", () => { if (!camMuovo) zAdatt = false; });        // zoom cambiato a mano: resta quello
@@ -1242,14 +1301,12 @@ function vidTessere(){
 async function tesScarica(url){
   if (TES.has(url)) return;
   TES.set(url, 1);
-  const pulita = url.startsWith("https://tile.openstreetmap.org/");
-  const prova = async u => { if (pulita && u === url) return createImageBitmap(await tesseraPulita(u));
+  const pulita = !!pulitore(url);
+  const prova = async u => { if (pulita) return createImageBitmap(await tesseraPulita(url, u === url ? null : u));
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
     try { const r = await fetch(u, { mode: "cors", cache: "force-cache", signal: ac.signal }); if (!r.ok) throw new Error(r.status); return await createImageBitmap(await r.blob()); } finally { clearTimeout(to); } };
   try { TES.set(url, await prova(url)); }
-  catch(e){ try { if (!DASH) throw e; const b = await prova("/api/tessera?u=" + encodeURIComponent(url));
-      if (pulita){ const cv = document.createElement("canvas"); cv.width = b.width; cv.height = b.height; const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(b, 0, 0); pulisciRotte(c, cv.width, cv.height); TES.set(url, await createImageBitmap(cv)); }
-      else TES.set(url, b); } catch(e2){ TES.set(url, 2); } }
+  catch(e){ try { if (!DASH) throw e; TES.set(url, await prova("/api/tessera?u=" + encodeURIComponent(url))); } catch(e2){ TES.set(url, 2); } }
   if (TES.size > 400){ for (const [u, b] of TES){ if (b === 1) continue; if (b && b.close) b.close(); TES.delete(u); if (TES.size < 250) break; } }
 }
 // aspetta (al massimo ms) le tessere che servono per l'inquadratura attuale

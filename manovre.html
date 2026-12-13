@@ -1233,6 +1233,13 @@ function vidFrame(){
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 function vidRec(t, fine){ $("rec").classList.add("show"); $("rec").classList.toggle("fine", !!fine); $("recT").textContent = t; $("recX").textContent = fine ? "Salva video" : "Ferma"; }
 // zoom che si adatta: più largo quando la nave va veloce, stretto quando è lenta o vicina alla banchina; centro un po' avanti sulla rotta
+// sposta la carta senza "resettare" la vista: con setView ogni cambio di zoom toglie e ricarica tutte le tessere
+// (la carta lampeggia); così invece le tessere restano e si scalano, come durante lo zoom con le dita
+function vista(c, z){
+  z = map._limitZoom(z);
+  if (map._loaded && Math.abs(z - map.getZoom()) > 1e-6){ if (map._stop) map._stop(); map._move(L.latLng(c), z); map._moveEnd(true); }
+  else map.setView(c, z, { animate: false });
+}
 function camAdatt(dtRep, st){
   const p = ownP || at(M.track, s), mr = $("map").getBoundingClientRect(), half = Math.min(mr.width, mr.height) / 2;
   if (!half) return;
@@ -1249,7 +1256,7 @@ function camAdatt(dtRep, st){
   camMuovo = true;
   let zz = Math.max(12.5, Math.min(18.5, st.z));
   if (!VID.on){ const zc = map.getZoom(); if (Math.abs(zz - zc) < 0.04) zz = zc; }      // continuo: solo i ritocchi invisibili si saltano
-  try { map.setView(st.c, zz, { animate: false }); } finally { camMuovo = false; }
+  try { vista(st.c, zz); } finally { camMuovo = false; }
 }
 function vidCamera(dtRep){
   camAdatt(dtRep, VID.cam);

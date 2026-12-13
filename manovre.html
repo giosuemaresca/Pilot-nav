@@ -497,7 +497,7 @@ const fmtD = d => d < 1000 ? Math.round(d) + " m" : (d / 1852).toFixed(2) + " nm
 let M = null, s = 0, dur = 0, playing = false, fol = true, lay = null;
 const VID = { on: false };
 let zAdatt = true, camMuovo = false;
-const CAM = { z: null, c: null, s: null };
+const CAM = { z: null, c: null, s: null, zv: null, tv: 0 };
 if (cfg.repPred == null || !(cfg.repPred >= 0)) cfg.repPred = 3;
 if (cfg.repVec == null || !(cfg.repVec >= 0)) cfg.repVec = 2;
 if (!cfg.refMax) cfg.refMax = 500;
@@ -512,7 +512,7 @@ async function apri(file){
     M = prepara(await r.json());
   } catch(e){ $("title").textContent = "Manovra non disponibile"; return; }
   history.replaceState(null, "", "#" + encodeURIComponent(file));
-  zAdatt = true; CAM.z = CAM.c = CAM.s = null;
+  zAdatt = true; CAM.z = CAM.c = CAM.s = CAM.zv = null;
   resetG(); updateDist.r = {};
   s = 0; dur = M.track[M.track.length - 1].s; target = null; picking = false; playing = false; loadFeats(); $("play").textContent = "▶";
   $("title").textContent = (M.name || "MMSI " + M.mmsi);
@@ -794,7 +794,7 @@ function draw(force){
     (p.gap > 20 ? ` <span style="color:#ffb74d;font-size:12px">· dati AIS ogni ${p.gap < 90 ? Math.round(p.gap) + " s" : Math.round(p.gap / 60) + " min"}</span>` : "");
   // SEGUI: la carta segue la nave; lo zoom si adatta da solo (stretto in manovra, largo in velocità) finché non lo cambi tu
   if (fol && !VID.on){
-    if (zAdatt){ const ds = CAM.s == null || Math.abs(s - CAM.s) > 60 ? null : Math.abs(s - CAM.s); if (ds == null) CAM.z = CAM.c = null; camAdatt(ds || 0, CAM); CAM.s = s; }
+    if (zAdatt){ const ds = CAM.s == null || Math.abs(s - CAM.s) > 60 ? null : Math.abs(s - CAM.s); if (ds == null) CAM.z = CAM.c = CAM.zv = null; camAdatt(ds || 0, CAM); CAM.s = s; }
     else if (force) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15.5), { animate: false });
     else map.panTo([p.lat, p.lon], { animate: false });
   }
@@ -1235,10 +1235,17 @@ function vidRec(t, fine){ $("rec").classList.add("show"); $("rec").classList.tog
 // zoom che si adatta: più largo quando la nave va veloce, stretto quando è lenta o vicina alla banchina; centro un po' avanti sulla rotta
 // sposta la carta senza "resettare" la vista: con setView ogni cambio di zoom toglie e ricarica tutte le tessere
 // (la carta lampeggia); così invece le tessere restano e si scalano, come durante lo zoom con le dita
+const VZ = { tz: null, t: 0 };
 function vista(c, z){
   z = map._limitZoom(z);
-  if (map._loaded && Math.abs(z - map.getZoom()) > 1e-6){ if (map._stop) map._stop(); map._move(L.latLng(c), z); map._moveEnd(true); }
-  else map.setView(c, z, { animate: false });
+  if (!map._loaded){ map.setView(c, z, { animate: false }); return; }
+  if (map._stop) map._stop();
+  // come lo zoom con le dita: la carta si sposta e si scala in continuo (le tessere restano)
+  map._move(L.latLng(c), z, { flyTo: true });
+  const r = map._renderer; if (r && r._update){ r._update(); r._redrawBounds = null; if (r._redraw) r._redraw(); }     // sagome subito allineate
+  // ogni tanto (o se cambia il livello di dettaglio) si caricano le tessere della nuova inquadratura
+  const ora = performance.now();
+  if (Math.round(z) !== VZ.tz || ora - VZ.t > 350){ VZ.tz = Math.round(z); VZ.t = ora; map._moveEnd(true); }
 }
 function camAdatt(dtRep, st){
   const p = ownP || at(M.track, s), mr = $("map").getBoundingClientRect(), half = Math.min(mr.width, mr.height) / 2;
@@ -1255,7 +1262,13 @@ function camAdatt(dtRep, st){
   st.c = st.c == null ? c : [st.c[0] + (c[0] - st.c[0]) * ac, st.c[1] + (c[1] - st.c[1]) * ac];
   camMuovo = true;
   let zz = Math.max(12.5, Math.min(18.5, st.z));
-  if (!VID.on){ const zc = map.getZoom(); if (Math.abs(zz - zc) < 0.04) zz = zc; }      // continuo: solo i ritocchi invisibili si saltano
+  if (!VID.on){
+    // sullo schermo lo zoom arriva al valore voluto con una curva morbida nel tempo reale (mezzo secondo), a ogni fotogramma:
+    // niente gradini, a qualsiasi velocità del replay
+    const ora = performance.now(), dtv = st.tv ? Math.min(0.2, (ora - st.tv) / 1000) : 0; st.tv = ora;
+    st.zv = st.zv == null ? zz : st.zv + (zz - st.zv) * (1 - Math.exp(-dtv / 0.5));
+    zz = st.zv;
+  }
   try { vista(st.c, zz); } finally { camMuovo = false; }
 }
 function vidCamera(dtRep){
@@ -1429,7 +1442,7 @@ spdUi();
 $("play").onclick = () => { if (!M) return; if (LIVE){ esciDiretta(); if (s >= dur - 0.5) s = Math.max(0, dur - 120); } if (s >= dur) s = 0; playing = !playing; $("play").textContent = playing ? "❚❚" : "▶"; lastT = 0; };
 $("bBk").onclick = () => { esciDiretta(); s = Math.max(0, s - 30); draw(); };
 $("bFw").onclick = () => { s = Math.min(dur, s + 30); if (LIVE && s >= dur - 0.5){ liveSegui = true; liveHdgF = null; liveBtn(); } draw(); };
-$("bFol").onclick = () => { fol = !fol; if (fol){ zAdatt = true; CAM.z = CAM.c = CAM.s = null; } $("bFol").classList.toggle("on", fol); draw(); };
+$("bFol").onclick = () => { fol = !fol; if (fol){ zAdatt = true; CAM.z = CAM.c = CAM.s = CAM.zv = null; } $("bFol").classList.toggle("on", fol); draw(); };
 function hint(t){ $("hint").textContent = t; $("hint").style.display = t ? "" : "none"; }
 let lastT = 0;
 function loop(t){

@@ -356,7 +356,7 @@ const ZONE_CARTA = {"civ":{"zone_rada":{"A":[[42.0736,11.74995],[42.0818,11.7642
 function zoneCarta(map){
   const Z = ZONE_CARTA, MN = 1852, MAG = "#b5179e", BLU = "#3b6fd4", ROS = "#c0392b", VER = "#2f8f3b";
   map.createPane("zone"); map.getPane("zone").style.zIndex = 350; map.getPane("zone").style.pointerEvents = "none";
-  const g = L.layerGroup().addTo(map), o = x => Object.assign({ pane: "zone", interactive: false }, x);
+  const g = L.layerGroup().addTo(map), o = x => Object.assign({ pane: "zone", interactive: false, smoothFactor: 0 }, x);
   const et = (p, t, cls) => L.marker(p, { pane: "zone", interactive: false, keyboard: false, icon: L.divIcon({ className: "zl", iconSize: null, html: `<span class="${cls || ""}">${t}</span>` }) }).addTo(g);
   const ovest = P => P.reduce((m, q) => q[1] < m[1] ? q : m), est = P => P.reduce((m, q) => q[1] > m[1] ? q : m), cen = P => [P.reduce((a, q) => a + q[0], 0) / P.length, P.reduce((a, q) => a + q[1], 0) / P.length];
   // Civitavecchia
@@ -954,11 +954,11 @@ function drawRefs(){
   refLayer.clearLayers();
   const lines = feats.filter(f => f.line).map(f => f.pts);
   if (lines.length){
-    L.polyline(lines, { color: "#000", weight: 3.5, opacity: .25, interactive: false }).addTo(refLayer);
-    L.polyline(lines, { color: "#00e5ff", weight: 1.5, opacity: .9, interactive: false }).addTo(refLayer);
+    L.polyline(lines, { color: "#000", weight: 3.5, opacity: .25, interactive: false, smoothFactor: 0 }).addTo(refLayer);
+    L.polyline(lines, { color: "#00e5ff", weight: 1.5, opacity: .9, interactive: false, smoothFactor: 0 }).addTo(refLayer);
   }
   feats.filter(f => !f.line).forEach(f => L.circleMarker(f.pts[0], { radius: 2, color: "#000", weight: .8, fillColor: "#fff", fillOpacity: .9, interactive: false }).addTo(refLayer));
-  mine.forEach(m => m.line ? L.polyline(m.pts, { color: "#d500f9", weight: 2.5, interactive: false }).addTo(refLayer)
+  mine.forEach(m => m.line ? L.polyline(m.pts, { color: "#d500f9", weight: 2.5, interactive: false, smoothFactor: 0 }).addTo(refLayer)
     : L.circleMarker(m.pts[0], { radius: 5, color: "#fff", weight: 1.5, fillColor: "#d500f9", fillOpacity: 1, interactive: false }).addTo(refLayer));
 }
 function parseOverpass(j){
@@ -1236,16 +1236,19 @@ function vidRec(t, fine){ $("rec").classList.add("show"); $("rec").classList.tog
 // sposta la carta senza "resettare" la vista: con setView ogni cambio di zoom toglie e ricarica tutte le tessere
 // (la carta lampeggia); così invece le tessere restano e si scalano, come durante lo zoom con le dita
 const VZ = { tz: null, t: 0 };
+L.Polyline.prototype.options.smoothFactor = 0;      // linee mai semplificate: con lo zoom continuo cambierebbero forma a ogni passo
 function vista(c, z){
   z = map._limitZoom(z);
   if (!map._loaded){ map.setView(c, z, { animate: false }); return; }
   if (map._stop) map._stop();
   // come lo zoom con le dita: la carta si sposta e si scala in continuo (le tessere restano)
   map._move(L.latLng(c), z, { flyTo: true });
-  const r = map._renderer; if (r && r._update){ r._update(); r._redrawBounds = null; if (r._redraw) r._redraw(); }     // sagome subito allineate
   // ogni tanto (o se cambia il livello di dettaglio) si caricano le tessere della nuova inquadratura
   const ora = performance.now();
   if (Math.round(z) !== VZ.tz || ora - VZ.t > 350){ VZ.tz = Math.round(z); VZ.t = ora; map._moveEnd(true); }
+  // poi TUTTE le tele (sagome, banchine, zone) ridisegnate subito, allineate alla carta: niente lampeggi
+  for (const id in map._layers){ const r = map._layers[id];
+    if (r instanceof L.Canvas){ r._update(); r._redrawBounds = null; r._redraw(); } else if (r instanceof L.SVG) r._update(); }
 }
 function camAdatt(dtRep, st){
   const p = ownP || at(M.track, s), mr = $("map").getBoundingClientRect(), half = Math.min(mr.width, mr.height) / 2;

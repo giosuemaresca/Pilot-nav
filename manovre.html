@@ -446,7 +446,7 @@ function stratoPulito(tpl, opt){
   return new L2(opt);
 }
 const osmPulita = opt => stratoPulito(URL_OSM, opt), seaPulita = opt => stratoPulito(URL_SEA, opt);
-if (DASH) VIA_PC = u => "/api/tessera?u=" + encodeURIComponent(u);      // dentro la dashboard: riserva dal PC
+if (DASH){ VIA_PC = u => "/api/tessera?u=" + encodeURIComponent(u); DIRETTO = false; }   // dentro la dashboard la carta arriva dal PC (già scaricata)
 let map = null, osm, sat, sea;
 function initMap(){
   if (map) return;

@@ -358,7 +358,7 @@ body.night .leaflet-zone-pane{filter:brightness(.55) sepia(.6) hue-rotate(-30deg
   <h3>Carta</h3>
   <label>Scia (min) <select id="cTrail"><option>5</option><option>10</option><option>20</option><option>60</option></select></label>
   <div class="bar"><button id="bClose" class="on">Chiudi</button></div>
-  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-13.10</div>
+  <div class="note" style="text-align:center;margin-top:8px">Pilot Nav · versione 2026-12-13.11</div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -443,8 +443,23 @@ function pulisciTSS(c, w, h){
 }
 const URL_OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png", URL_SEA = "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png";
 const pulitore = url => url.startsWith("https://tile.openstreetmap.org/") ? pulisciRotte : url.startsWith("https://tiles.openseamap.org/") ? pulisciTSS : null;
+// Se il browser non riesce a scaricare le tessere da solo (succede con Edge sul PC: le richieste restano appese),
+// dopo il primo errore le chiede alla dashboard (VIA_PC), che le scarica lei. Ogni richiesta ha un tempo massimo.
+let VIA_PC = null, DIRETTO = true;
+async function prendiTessera(u, ms){
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(u, { mode: "cors", signal: ac.signal }); if (!r.ok) throw new Error(r.status); return await r.blob(); }
+  finally { clearTimeout(to); }
+}
+async function scaricaTessera(url){
+  if (DIRETTO || !VIA_PC){
+    try { return await prendiTessera(url, 6000); }
+    catch(e){ if (!VIA_PC) throw e; DIRETTO = false; }
+  }
+  return prendiTessera(VIA_PC(url), 20000);
+}
 async function tesseraPulita(url, via){
-  const r = await fetch(via || url, { mode: "cors" }); if (!r.ok) throw new Error(r.status);
+  const blob = via ? await prendiTessera(via, 20000) : await scaricaTessera(url), r = { blob: async () => blob };
   const b = await createImageBitmap(await r.blob()), cv = document.createElement("canvas"); cv.width = b.width; cv.height = b.height;
   const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(b, 0, 0); b.close && b.close();
   const f = pulitore(url); if (f) f(c, cv.width, cv.height);
@@ -456,7 +471,7 @@ function stratoPulito(tpl, opt){
       const t = document.createElement("div"), url = L.Util.template(tpl, co);
       const st = el => { el.style.width = el.style.height = "100%"; el.style.display = "block"; t.appendChild(el); };
       tesseraPulita(url).then(cv => { st(cv); done(null, t); })
-        .catch(() => { const im = new Image(); im.onload = () => done(null, t); im.onerror = e => done(e, t); im.src = url; st(im); });   // riserva: tessera normale (anche dalla memoria offline)
+        .catch(() => { const im = new Image(); im.onload = () => done(null, t); im.onerror = e => done(e, t); im.src = VIA_PC && !DIRETTO ? VIA_PC(url) : url; st(im); });   // riserva: tessera normale (anche dalla memoria offline)
       return t;
     }
   });

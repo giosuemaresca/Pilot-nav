@@ -411,8 +411,23 @@ function pulisciTSS(c, w, h){
 }
 const URL_OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png", URL_SEA = "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png";
 const pulitore = url => url.startsWith("https://tile.openstreetmap.org/") ? pulisciRotte : url.startsWith("https://tiles.openseamap.org/") ? pulisciTSS : null;
+// Se il browser non riesce a scaricare le tessere da solo (succede con Edge sul PC: le richieste restano appese),
+// dopo il primo errore le chiede alla dashboard (VIA_PC), che le scarica lei. Ogni richiesta ha un tempo massimo.
+let VIA_PC = null, DIRETTO = true;
+async function prendiTessera(u, ms){
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(u, { mode: "cors", signal: ac.signal }); if (!r.ok) throw new Error(r.status); return await r.blob(); }
+  finally { clearTimeout(to); }
+}
+async function scaricaTessera(url){
+  if (DIRETTO || !VIA_PC){
+    try { return await prendiTessera(url, 6000); }
+    catch(e){ if (!VIA_PC) throw e; DIRETTO = false; }
+  }
+  return prendiTessera(VIA_PC(url), 20000);
+}
 async function tesseraPulita(url, via){
-  const r = await fetch(via || url, { mode: "cors" }); if (!r.ok) throw new Error(r.status);
+  const blob = via ? await prendiTessera(via, 20000) : await scaricaTessera(url), r = { blob: async () => blob };
   const b = await createImageBitmap(await r.blob()), cv = document.createElement("canvas"); cv.width = b.width; cv.height = b.height;
   const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(b, 0, 0); b.close && b.close();
   const f = pulitore(url); if (f) f(c, cv.width, cv.height);
@@ -424,13 +439,14 @@ function stratoPulito(tpl, opt){
       const t = document.createElement("div"), url = L.Util.template(tpl, co);
       const st = el => { el.style.width = el.style.height = "100%"; el.style.display = "block"; t.appendChild(el); };
       tesseraPulita(url).then(cv => { st(cv); done(null, t); })
-        .catch(() => { const im = new Image(); im.onload = () => done(null, t); im.onerror = e => done(e, t); im.src = url; st(im); });   // riserva: tessera normale (anche dalla memoria offline)
+        .catch(() => { const im = new Image(); im.onload = () => done(null, t); im.onerror = e => done(e, t); im.src = VIA_PC && !DIRETTO ? VIA_PC(url) : url; st(im); });   // riserva: tessera normale (anche dalla memoria offline)
       return t;
     }
   });
   return new L2(opt);
 }
 const osmPulita = opt => stratoPulito(URL_OSM, opt), seaPulita = opt => stratoPulito(URL_SEA, opt);
+if (DASH) VIA_PC = u => "/api/tessera?u=" + encodeURIComponent(u);      // dentro la dashboard: riserva dal PC
 let map = null, osm, sat, sea;
 function initMap(){
   if (map) return;
@@ -1231,7 +1247,9 @@ function camAdatt(dtRep, st){
   const c = offset(p.lat, p.lon, av * Math.sin((p.cog || 0) * D2R), av * Math.cos((p.cog || 0) * D2R));
   st.c = st.c == null ? c : [st.c[0] + (c[0] - st.c[0]) * ac, st.c[1] + (c[1] - st.c[1]) * ac];
   camMuovo = true;
-  try { map.setView(st.c, Math.max(12.5, Math.min(18.5, st.z)), { animate: false }); } finally { camMuovo = false; }
+  let zz = Math.max(12.5, Math.min(18.5, st.z));
+  if (!VID.on){ const zc = map.getZoom(); zz = Math.abs(zz - zc) >= 0.5 ? Math.round(zz * 2) / 2 : zc; }
+  try { map.setView(st.c, zz, { animate: false }); } finally { camMuovo = false; }
 }
 function vidCamera(dtRep){
   camAdatt(dtRep, VID.cam);

@@ -133,17 +133,27 @@ body.full #wInfo #info .pill{max-width:calc(100vw - 50px)}
 .lbl.n span{background:#fff;color:#000;font-size:12px}
 .leaflet-control-attribution{font-size:9px}
 /* esportazione video */
-#vid{position:absolute;right:72px;top:6px;z-index:640;width:min(300px,calc(100% - 84px));background:rgba(16,24,33,.97);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:none;flex-direction:column;gap:2px;font-size:14px}
+#vid{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:12px}
 #vid.show{display:flex}
-#vid label{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
-#vid select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px;font-size:16px}
-#vid .st{font-size:11.5px;color:var(--muted);padding-top:3px;line-height:1.35}
-#vid button{margin-top:6px;height:38px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:800}
+#vid .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:min(380px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:2px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+#vid h3{margin:0 0 4px;font-size:16px}
+#vid label{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+#vid select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px;font-size:15px}
+#vid .pts{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding:4px 0 6px;border-bottom:1px solid var(--line)}
+#vid .pts label{border:0;padding:3px 0;justify-content:flex-start}
+#vid .tit{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding-top:8px}
+#vid .st{font-size:11.5px;color:var(--muted);padding-top:6px;line-height:1.35}
+#vid .bt{display:flex;gap:8px;margin-top:8px}
+#vid button{flex:1;height:40px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:800}
 #vid button.go{background:var(--accent);color:#000;border-color:var(--accent)}
-#rec{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:900;background:#c62828;color:#fff;font-weight:800;font-size:13px;padding:7px 10px 7px 12px;border-radius:20px;display:none;align-items:center;gap:10px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.mr .vb{flex:0 0 auto;background:var(--card);border:1px solid var(--line);border-radius:9px;height:34px;padding:0 10px;font-weight:800;font-size:13px;color:var(--accent)}
+body.vmode .hdr,body.vmode #wData,body.vmode #wCtl,body.vmode #wTools,body.vmode #wInfo,body.vmode #dist,body.vmode #opt,body.vmode #hint,body.vmode .leaflet-control-container{display:none!important}
+body.vmode #replay{position:fixed;inset:0;z-index:1500;background:var(--bg)}
+#rec{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:2100;background:#c62828;color:#fff;font-weight:800;font-size:13px;padding:7px 10px 7px 12px;border-radius:20px;display:none;align-items:center;gap:10px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #rec.show{display:flex}
 #rec button{background:#fff;color:#c62828;border:0;border-radius:14px;font-weight:800;padding:3px 10px}
-body.rec #wTools,body.rec #dist,body.rec #opt{visibility:hidden}
+#rec.fine{background:#2f8f5b}#rec.fine button{color:#2f8f5b}
+
 /* tema chiaro: dentro la Dashboard piloti quando il dispositivo è in modalità chiara (PC), stessi colori e stile della dashboard */
 body.chiaro{--bg:#f3f5f7;--panel:#ffffff;--card:#ffffff;--line:#e1e6eb;--text:#14202b;--muted:#5d6b78;--accent:#0e6e8c;--own:#ff9800;--stb:#2f8f5b;--prt:#c0392b;--glass:rgba(255,255,255,.94);--prog:rgba(14,110,140,.10)}
 body.chiaro,body.chiaro button,body.chiaro input,body.chiaro select{font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
@@ -205,21 +215,12 @@ body.chiaro #ctl{background:var(--bg)}
       <button id="bOpt">MIN</button>
       <button id="bSat">SAT</button>
       <button id="bNight">NOTTE</button>
-      <button id="bVid">VIDEO</button>
       <button id="bFull" aria-label="Schermo intero">⛶</button>
     </div></div>
     <div id="hint"></div>
     <div id="dist"><div id="distRows"></div><div class="st" id="distSt"></div>
       <div class="row"><button id="bPick">Scegli punto</button><button id="bNear" class="on">Più vicino</button><button id="bRef">Tutto</button><button id="bDistX" aria-label="Togli le misure">✕</button></div>
       <button id="bDistOk">OK</button></div>
-    <div id="vid">
-      <label>Velocità <select id="vSpd"><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></label>
-      <label>Parti <select id="vDa"><option value="0">dall'inizio</option><option value="1">da qui</option></select></label>
-      <div class="st" id="vSt"></div>
-      <button class="go" id="vGo">● Registra video</button>
-      <button id="vClose">Chiudi</button>
-    </div>
-    <div id="rec"><span id="recT">Video…</span><button id="recX">Ferma</button></div>
     <div id="opt">
       <label>Previsione <span><input id="oPred" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
       <label>Vettori <span><input id="oVec" type="number" inputmode="decimal" step="0.5" min="0" max="15"> min</span></label>
@@ -239,6 +240,21 @@ body.chiaro #ctl{background:var(--bg)}
   </div></div>
 </div>
 
+<div id="vid"><div class="box">
+  <h3 id="vTit">Video della manovra</h3>
+  <label>Velocità del video <select id="vSpd"><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></label>
+  <div class="tit">Distanze laterali dai punti della nave</div>
+  <div class="pts" id="vPts"></div>
+  <label>Distanza da <select id="vRef"><option value="all">tutto (il più vicino)</option><option value="quays">banchine e moli</option><option value="marks">segnalamenti</option><option value="ships">altre navi</option></select></label>
+  <label>Entro <select id="vMax"><option value="200">200 m</option><option value="500">500 m</option><option value="1000">1000 m</option></select></label>
+  <div class="tit">Sulla carta</div>
+  <label id="vPredL">Previsione <input type="checkbox" id="vPred"></label>
+  <label id="vVecL">Vettori <input type="checkbox" id="vVec"></label>
+  <label>Satellite <input type="checkbox" id="vSat"></label>
+  <div class="st" id="vSt"></div>
+  <div class="bt"><button id="vClose">Annulla</button><button class="go" id="vGo">● Registra</button></div>
+</div></div>
+<div id="rec"><span id="recT">Video…</span><button id="recX">Ferma</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 "use strict";
@@ -314,7 +330,7 @@ function disegnaElenco(giorni){
     const gg = giorno(m.tc); if (gg !== g){ g = gg; h += `<div class="day">${esc(gg)}</div>`; }
     const dur = Math.round((m.t1 - m.t0) / 60000);
     h += `<div class="mr" data-f="${esc(m.file)}"><span class="ora">${hhmm(m.tc)}</span><span class="tg ${m.dir}">${esc(VERSO(m))}</span>` +
-      `<span class="nm"><b>${esc(m.name || "MMSI " + m.mmsi)}</b><span>${m.loa ? m.loa + "×" + m.beam + " m · " : ""}${TIPO(m.type) ? TIPO(m.type) + " · " : ""}${dur} min${m.maxsog ? " · max " + m.maxsog.toFixed(1) + " kn" : ""}${m.rim ? " · " + m.rim + " rim." : ""}</span></span></div>`;
+      `<span class="nm"><b>${esc(m.name || "MMSI " + m.mmsi)}</b><span>${m.loa ? m.loa + "×" + m.beam + " m · " : ""}${TIPO(m.type) ? TIPO(m.type) + " · " : ""}${dur} min${m.maxsog ? " · max " + m.maxsog.toFixed(1) + " kn" : ""}${m.rim ? " · " + m.rim + " rim." : ""}</span></span><button class="vb" data-v="${esc(m.file)}" aria-label="Esporta video">🎬 Video</button></div>`;
   }
   $("rows").innerHTML = h + diagHtml();
 }
@@ -323,7 +339,7 @@ $("q").oninput = () => disegnaElenco();
 $("dDa").onchange = $("dA").onchange = () => disegnaElenco();
 $("dOggi").onclick = () => { $("dDa").value = $("dA").value = giornoISO(Date.now()); disegnaElenco(); };
 $("dX").onclick = () => { $("dDa").value = $("dA").value = ""; disegnaElenco(); };
-$("rows").onclick = e => { const r = e.target.closest(".mr"); if (r) apri(r.dataset.f); };
+$("rows").onclick = e => { const v = e.target.closest(".vb"); if (v){ e.stopPropagation(); vidDialog(v.dataset.v); return; } const r = e.target.closest(".mr"); if (r) apri(r.dataset.f); };
 
 /* ---------------- carta ---------------- */
 let map = null, osm, sat, sea;
@@ -372,6 +388,7 @@ const fmtD = d => d < 1000 ? Math.round(d) + " m" : (d / 1852).toFixed(2) + " nm
 
 /* ---------------- manovra ---------------- */
 let M = null, s = 0, dur = 0, playing = false, fol = true, lay = null;
+const VID = { on: false };
 if (cfg.repPred == null || !(cfg.repPred >= 0)) cfg.repPred = 3;
 if (cfg.repVec == null || !(cfg.repVec >= 0)) cfg.repVec = 2;
 if (!cfg.refMax) cfg.refMax = 500;
@@ -397,7 +414,7 @@ async function apri(file){
   RIF = M.rif || PUNTO1; $("kP").textContent = (M.porto || "CIV") === "CIV" && M.posto !== "SPM" ? "IMB." : (M.posto || "R1").slice(0, 5);
   metShow();
   $("tA").textContent = hhmm(M.t0); $("tB").textContent = hhmm(M.t1);
-  const b = L.latLngBounds(M.track.map(p => [p.lat, p.lon])); map.fitBounds(b, { padding: [20, 20], animate: false });
+  map.setView([M.track[0].lat, M.track[0].lon], 17, { animate: false });      // vicino alla nave: scala da 100 m
   setTimeout(() => { map.invalidateSize(); grDraw(); draw(true); }, 60);
 }
 /* ---------------- Monitora nave: stessa vista, in diretta ----------------
@@ -779,9 +796,9 @@ function updateDist(p){
   const tq = targetLL();
   if (tq) dot("tgt", tq, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1 });
   // la ricerca del riferimento più vicino è il calcolo più pesante: durante il play si rifà ogni 120 ms
-  const adesso = performance.now(), ricalcola = !playing || adesso - (updateDist.t || 0) > 120;
+  const adesso = performance.now(), ricalcola = !(playing || VID.on) || adesso - (updateDist.t || 0) > 120;
   if (ricalcola) updateDist.t = adesso;
-  updateDist.r = updateDist.r || {};
+  updateDist.r = updateDist.r || {}; updateDist.list = [];
   for (const k of ORD){
     if (!sel.has(k) || picking) continue;
     const ll = ptMk[k].getLatLng(), a = [ll.lat, ll.lng];
@@ -797,7 +814,7 @@ function updateDist(p){
     shp("d1" + k, "pl", [a, q], { color: "#000", weight: 3.4, opacity: .4 });
     shp("d2" + k, "pl", [a, q], { color: "#ff8f00", weight: 1.6 });
     lbl("dl" + k, [(a[0] + q[0]) / 2, (a[1] + q[1]) / 2], "lbl o", `<span>${fmtD(d)}</span>`);
-    rows.push(`<div class="r"><span>${PTN[k]} → ${esc(name)}</span><b>${fmtD(d)}</b></div>`);
+    rows.push(`<div class="r"><span>${PTN[k]} → ${esc(name)}</span><b>${fmtD(d)}</b></div>`); updateDist.list.push([PTN[k] + " → " + name, fmtD(d)]);
   }
   if ($("dist").classList.contains("show")){ const h = rows.join(""); if ($("distRows")._h !== h){ $("distRows").innerHTML = h; $("distRows")._h = h; } }
   const msg = picking ? "Tocca la carta nel punto da cui misurare (su una nave, il punto la segue)." : !sel.size ? "Tocca i pallini sulla sagoma." : !feats.length && !mine.length && cfg.refMode !== "ships" ? featStatus() : "";
@@ -921,7 +938,7 @@ $("oRef").onchange = () => { cfg.refMax = +$("oRef").value || 500; saveCfg(); dr
 /* ---------------- grafico SOG / ROT sotto la barra del tempo ---------------- */
 const gr = $("gr"); let grImg = null;
 function grDraw(){
-  if (!M) return;
+  if (!M || !gr.clientWidth || !gr.clientHeight) return;
   const W = gr.clientWidth, H = gr.clientHeight, dpr = window.devicePixelRatio || 1;
   gr.width = W * dpr; gr.height = H * dpr;
   const c = gr.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
@@ -982,23 +999,35 @@ $("bRel").addEventListener("click", () => full(false));
    Si riproduce la manovra alla velocità scelta e ogni fotogramma si compone su una tela: nave, velocità, carta
    (tessere, sagome, previsione, distanze e nomi così come sono sullo schermo), meteo e grafico SOG/ROT.
    Il video si registra mentre scorre (MediaRecorder): a 16× una manovra di 25 minuti dura circa 1 minuto e mezzo. */
-const VID = { on: false };
 const vidMime = () => ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
   .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
-function vidUi(){
-  $("vSpd").value = String([4, 8, 16, 32].includes(cfg.vidSpd) ? cfg.vidSpd : 16);
-  const ok = !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && vidMime());
-  const durV = M ? Math.ceil(dur / (+$("vSpd").value || 16)) : 0;
-  $("vSt").textContent = !ok ? "Questo browser non può registrare video." :
-    `Durata circa ${durV >= 60 ? Math.floor(durV / 60) + " min " : ""}${durV % 60} s, formato ${vidMime().includes("mp4") ? "MP4" : "WebM"}. ` +
-    "La carta resta com'è inquadrata adesso (con SEGUI la segue la nave). Durante la registrazione tieni la pagina aperta e lo schermo acceso.";
-  $("vGo").disabled = !ok;
+// il video si sceglie dall'elenco (🎬 accanto al nome): velocità, distanze laterali e cosa mostrare sulla carta
+let vidFile = null;
+const VOPT = Object.assign({ spd: 16, pts: ["MD", "GD", "MS", "GS"], ref: "all", max: 200, pred: true, vec: true, sat: false }, cfg.vid || {});
+$("vPts").innerHTML = ORD.map(k => `<label><input type="checkbox" value="${k}"> ${PTN[k]}</label>`).join("");
+const vidOk = () => !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && vidMime());
+function vidSt(){
+  const m = elenco.find(x => x.file === vidFile), sec = m ? Math.ceil((m.t1 - m.t0) / 1000 / (+$("vSpd").value || 16)) : 0;
+  $("vSt").textContent = !vidOk() ? "Questo browser non può registrare video." :
+    `Durata del video circa ${sec >= 60 ? Math.floor(sec / 60) + " min " : ""}${sec % 60} s (${vidMime().includes("mp4") ? "MP4" : "WebM"}), manovra completa. ` +
+    "La carta segue la nave con lo zoom che si adatta da solo. Durante la registrazione tieni la pagina aperta e lo schermo acceso.";
+  $("vGo").disabled = !vidOk();
 }
-$("bVid").onclick = () => { if (!M) return; vidUi(); $("opt").classList.remove("show"); $("bOpt").classList.remove("on"); $("vid").classList.toggle("show"); $("bVid").classList.toggle("on", $("vid").classList.contains("show")); };
-$("vClose").onclick = () => { $("vid").classList.remove("show"); $("bVid").classList.remove("on"); };
-$("vSpd").onchange = () => { cfg.vidSpd = +$("vSpd").value; try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); all.vidSpd = cfg.vidSpd; localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){} vidUi(); };
+function vidDialog(file){
+  const m = elenco.find(x => x.file === file); vidFile = file;
+  $("vTit").textContent = "Video · " + (m ? (m.name || "MMSI " + m.mmsi) + " · " + VERSO(m) : "manovra");
+  $("vSpd").value = String(VOPT.spd);
+  $("vPts").querySelectorAll("input").forEach(c => c.checked = VOPT.pts.includes(c.value));
+  $("vRef").value = VOPT.ref; $("vMax").value = String(VOPT.max);
+  $("vPred").checked = VOPT.pred; $("vVec").checked = VOPT.vec; $("vSat").checked = VOPT.sat;
+  $("vPredL").firstChild.textContent = `Previsione (${cfg.repPred || 3} min) `; $("vVecL").firstChild.textContent = `Vettori (${cfg.repVec || 2} min) `;
+  vidSt(); $("vid").classList.add("show");
+}
+$("vSpd").onchange = vidSt;
+$("vClose").onclick = () => $("vid").classList.remove("show");
+$("vid").onclick = e => { if (e.target === $("vid")) $("vid").classList.remove("show"); };
 $("vGo").onclick = () => vidStart();
-$("recX").onclick = () => vidStop(true);
+$("recX").onclick = () => { if (VID.on) vidStop(true); else if (VID.pronto) vidSalva(); };
 
 function rrect(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function fitTxt(c, t, maxW){ if (c.measureText(t).width <= maxW) return t; while (t.length > 1 && c.measureText(t + "…").width > maxW) t = t.slice(0, -1); return t + "…"; }
@@ -1026,10 +1055,12 @@ function vidMappa(c, x0, y0, w, h){
     c.fillText(sp.textContent, x + ww / 2, y + hh / 2);
   }
   // scala e fonti della carta
-  const sc = $("map").querySelector(".leaflet-control-scale-line");
-  if (sc){ const r = sc.getBoundingClientRect(), [x, y, ww, hh] = R(r); c.fillStyle = "rgba(255,255,255,.75)"; c.fillRect(x, y, ww, hh); c.strokeStyle = "#333"; c.lineWidth = 2 * k;
-    c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + hh); c.lineTo(x + ww, y + hh); c.lineTo(x + ww, y); c.stroke();
-    c.fillStyle = "#333"; c.font = `600 ${11 * k}px sans-serif`; c.textAlign = "left"; c.fillText(sc.textContent, x + 4 * k, y + hh / 2); }
+  const ctr = map.getCenter(), mpp = 156543.03 * Math.cos(ctr.lat * D2R) / Math.pow(2, map.getZoom()) / k;   // metri per pixel del video
+  const nice = [10, 20, 50, 100, 200, 300, 500, 1000, 2000, 5000].filter(v => v / mpp <= w * 0.22).pop() || 10, sw = nice / mpp;
+  { const x = x0 + 12 * k, y = y0 + h - 14 * k - 8, hh = 14 * k;
+    c.fillStyle = "rgba(255,255,255,.8)"; c.fillRect(x, y, sw, hh); c.strokeStyle = "#333"; c.lineWidth = Math.max(1.5, 2 * k);
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + hh); c.lineTo(x + sw, y + hh); c.lineTo(x + sw, y); c.stroke();
+    c.fillStyle = "#333"; c.font = `700 ${11 * k}px sans-serif`; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(nice >= 1000 ? nice / 1000 + " km" : nice + " m", x + 4 * k, y + hh / 2); }
   c.font = `${Math.max(10, 9 * k)}px sans-serif`; c.textAlign = "right"; c.textBaseline = "bottom"; c.fillStyle = "rgba(0,0,0,.55)";
   c.fillText((cfg.sat ? "Esri World Imagery" : "© OpenStreetMap") + " · © OpenSeaMap", x0 + w - 6, y0 + h - 4);
   c.restore();
@@ -1072,6 +1103,8 @@ function vidFrame(){
   c.fillStyle = pal.line; c.fillRect(4 * u, by, W - 8 * u, 3 * u);
   c.fillStyle = rr < 0 ? pal.prt : pal.stb; const mx = W / 2; c.fillRect(rr < 0 ? mx + rr * (W / 2 - 4 * u) : mx, by, Math.abs(rr) * (W / 2 - 4 * u), 3 * u);
   y += V.h2;
+  // avanzamento della manovra
+  c.fillStyle = pal.line; c.fillRect(0, y - 3 * u, W, 3 * u); c.fillStyle = pal.accent; c.fillRect(0, y - 3 * u, W * Math.min(1, s / dur), 3 * u);
   // riga 3: meteo
   if (V.h3){
     c.fillStyle = pal.panel; c.fillRect(0, y, W, V.h3); c.textAlign = "left"; c.fillStyle = pal.text; c.font = `600 ${12.5 * u}px ${V.font}`;
@@ -1079,79 +1112,117 @@ function vidFrame(){
   }
   vidMappa(c, 0, y, W, V.hm); y += V.hm;
   // distanze misurate (come nel riquadro delle distanze)
-  const righe = [...$("distRows").querySelectorAll(".r")].map(r => [r.querySelector("span") ? r.querySelector("span").textContent : "", r.querySelector("b") ? r.querySelector("b").textContent : ""]).filter(r => r[1]);
+  const righe = cfg.repPts ? (updateDist.list || []) : [];
   if (righe.length){
-    const lh = 19 * u, bw = Math.min(W * 0.5, 330 * u), bh = righe.length * lh + 10 * u, bx = 8 * u, byy = y - bh - 28 * u;
+    const lh = 19 * u, bw = Math.min(W * 0.55, 340 * u), bh = righe.length * lh + 10 * u, bx = W - bw - 10 * u, byy = y - bh - 10 * u;
     c.fillStyle = pal.glass; rrect(c, bx, byy, bw, bh, 10 * u); c.fill();
     righe.forEach(([n, v], i) => { const yy = byy + 5 * u + lh * (i + .5);
       c.textAlign = "left"; c.fillStyle = pal.text; c.font = `600 ${12 * u}px ${V.font}`; c.fillText(fitTxt(c, n, bw - 100 * u), bx + 8 * u, yy);
       c.textAlign = "right"; c.fillStyle = "#e07a2f"; c.font = `800 ${15 * u}px ${V.font}`; c.fillText(v, bx + bw - 8 * u, yy); });
   }
-  // grafico SOG / ROT con il cursore
-  if (gr.width && gr.height) try { c.drawImage(gr, 0, y, W, V.hg); } catch(e){}
-  c.textAlign = "right"; c.fillStyle = pal.muted; c.font = `600 ${10 * u}px ${V.font}`; c.fillText(`${hhmm(M.t0)} – ${hhmm(M.t1)}`, W - 6 * u, y + 9 * u);
 }
-function vidStart(){
-  if (!M || VID.on) return;
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+function vidRec(t, fine){ $("rec").classList.add("show"); $("rec").classList.toggle("fine", !!fine); $("recT").textContent = t; $("recX").textContent = fine ? "Salva video" : "Ferma"; }
+// zoom che si adatta: più largo quando la nave va veloce, stretto quando è lenta o vicina alla banchina; centro un po' avanti sulla rotta
+function vidCamera(dtRep){
+  const p = ownP || at(M.track, s), mr = $("map").getBoundingClientRect(), half = Math.min(mr.width, mr.height) / 2;
+  const v = (p.sog || 0) / KN;
+  let R = Math.max(M.d.loa * 1.6, 180, v * 150 + M.d.loa * 0.8);
+  if (cfg.repPts && sel.size) R = Math.max(R, Math.min(cfg.refMax, 300) + M.d.loa * 0.6);    // le distanze devono restare nell'inquadratura
+  R = Math.min(R, 3500);
+  const zt = Math.log2(156543.03 * Math.cos(p.lat * D2R) * half / R);
+  const az = VID.zz == null ? 1 : 1 - Math.exp(-dtRep / 40), ac = VID.cc == null ? 1 : 1 - Math.exp(-dtRep / 6);
+  VID.zz = VID.zz == null ? zt : VID.zz + (zt - VID.zz) * az;
+  const av = v > 0.4 && p.cog != null ? Math.min(R * 0.3, v * 50) : 0;
+  const c = offset(p.lat, p.lon, av * Math.sin((p.cog || 0) * D2R), av * Math.cos((p.cog || 0) * D2R));
+  VID.cc = VID.cc == null ? c : [VID.cc[0] + (c[0] - VID.cc[0]) * ac, VID.cc[1] + (c[1] - VID.cc[1]) * ac];
+  map.setView(VID.cc, Math.max(12.5, Math.min(18.5, VID.zz)), { animate: false });
+  const r = map._renderer; if (r && r._redraw){ r._redrawBounds = null; r._redraw(); }     // sagome ridisegnate subito, allineate alla carta
+}
+function setSat(on){ if (!!cfg.sat === !!on) return; cfg.sat = !!on; map.removeLayer(on ? osm : sat); (on ? sat : osm).addTo(map); sea.bringToFront(); look(); }
+async function vidStart(){
+  if (VID.on || !vidFile) return;
   const mime = vidMime(); if (!mime) return;
-  $("vid").classList.remove("show"); $("bVid").classList.remove("on"); distMenu(false);
+  Object.assign(VOPT, { spd: +$("vSpd").value || 16, pts: [...$("vPts").querySelectorAll("input:checked")].map(c => c.value), ref: $("vRef").value,
+    max: +$("vMax").value || 200, pred: $("vPred").checked, vec: $("vVec").checked, sat: $("vSat").checked });
+  cfg.vid = VOPT; try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); all.vid = VOPT; localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){}
+  $("vid").classList.remove("show"); VID.pronto = null;
+  VID.on = true; vidRec("Preparo il video…");
+  await apri(vidFile);
+  if (!M){ VID.on = false; vidRec("Manovra non disponibile", false); setTimeout(() => $("rec").classList.remove("show"), 3000); return; }
+  for (let k = 0; k < 50 && featLoading; k++) await pausa(200);              // riferimenti per le distanze
+  VID.salvo = { repPts: cfg.repPts, refMode: cfg.refMode, refMax: cfg.refMax, repPred: cfg.repPred, repVec: cfg.repVec, sat: cfg.sat, fol, sel: [...sel] };
+  cfg.refMode = VOPT.ref; cfg.refMax = VOPT.max; if (!VOPT.pred) cfg.repPred = 0; if (!VOPT.vec) cfg.repVec = 0;
+  setSat(VOPT.sat);
+  cfg.repPts = VOPT.pts.length > 0; applyPts(); sel.clear(); VOPT.pts.forEach(k => sel.add(k)); target = null; picking = false; ptStyle(); updateDist.r = {};
+  document.body.classList.add("vmode"); await pausa(100);
+  map.invalidateSize({ animate: false }); map.options.zoomSnap = 0; fol = false;
+  playing = false; $("play").textContent = "▶"; s = 0; VID.zz = VID.cc = null;
+  draw(); vidCamera(0); draw(); vidCamera(0);
+  await pausa(1800);                                                          // tessere della carta
   const mr = $("map").getBoundingClientRect();
-  // larghezza del video: 1280 se la carta è orizzontale, 720 se è verticale (telefono)
   const W = mr.width >= mr.height ? 1280 : 720, u = W / (mr.width >= mr.height ? 900 : 560);
-  const hm = Math.round(W * mr.height / mr.width / 2) * 2;
   const pal = { bg: css("--bg"), panel: css("--panel"), card: css("--card"), line: css("--line"), text: css("--text"), muted: css("--muted"), accent: css("--accent"),
     stb: css("--stb"), prt: css("--prt"), glass: document.body.classList.contains("chiaro") ? "rgba(255,255,255,.92)" : "rgba(16,24,33,.9)" };
   const m = M.meteo, meteo = m && m.valori ? Object.entries(m.valori).map(([k, v]) => `${k} ${v}`).join(" · ") + (m.ora ? ` (alle ${m.ora}${m.fonte ? ", " + m.fonte : ""})` : "") : "";
-  const h1 = Math.round(40 * u), h2 = Math.round(58 * u), h3 = meteo ? Math.round(26 * u) : 0, hg = Math.round(64 * u);
-  const H = Math.round((h1 + h2 + h3 + hm + hg) / 2) * 2;
+  const h1 = Math.round(40 * u), h2 = Math.round(58 * u), h3 = meteo ? Math.round(26 * u) : 0;
+  const hm = Math.round(W * mr.height / mr.width), H = Math.round((h1 + h2 + h3 + hm) / 2) * 2;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  Object.assign(VID, { on: true, cv, c: cv.getContext("2d"), W, H, u, hm, h1, h2, h3, hg, pal, meteo, chunks: [], annulla: false,
+  Object.assign(VID, { cv, c: cv.getContext("2d"), W, H, u, hm: H - h1 - h2 - h3, h1, h2, h3, pal, meteo, chunks: [], annulla: false, spd: VOPT.spd,
     font: getComputedStyle(document.body).fontFamily || "sans-serif" });
-  playing = false; $("play").textContent = "▶";
-  if ($("vDa").value === "0") s = 0;
-  VID.s0 = s; VID.spd = +$("vSpd").value || 16;
-  draw(); vidFrame();
+  vidFrame();
   const st = cv.captureStream(30);
   let rec;
   try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 3e6 }); }
-  catch(e){ try { rec = new MediaRecorder(st); } catch(e2){ VID.on = false; hint("Registrazione video non disponibile"); setTimeout(() => hint(""), 3000); return; } }
+  catch(e){ try { rec = new MediaRecorder(st); } catch(e2){ vidFine(); vidRec("Registrazione video non disponibile", false); setTimeout(() => $("rec").classList.remove("show"), 3000); return; } }
   VID.rec = rec; VID.mime = rec.mimeType || mime;
   rec.ondataavailable = e => { if (e.data && e.data.size) VID.chunks.push(e.data); };
-  rec.onstop = vidSalva;
-  document.body.classList.add("rec"); $("rec").classList.add("show");
+  rec.onstop = vidPronto;
   rec.start(1000);
   VID.t = 0; requestAnimationFrame(vidLoop);
 }
 function vidLoop(t){
   if (!VID.on) return;
   const dt = VID.t ? Math.min((t - VID.t) / 1000, 0.1) : 0; VID.t = t;
-  s = Math.min(dur, s + dt * VID.spd);
-  draw(); vidFrame();
-  const fatto = (s - VID.s0) / Math.max(1, dur - VID.s0);
-  $("recT").textContent = `● Video ${Math.round(fatto * 100)}% · ${hhmm(M.t0 + s * 1000)}`;
-  if (s >= dur){ setTimeout(() => vidStop(false), 600); return; }      // ultimo fotogramma tenuto un attimo
+  const ds = Math.min(dur - s, dt * VID.spd); s += ds;
+  draw(); vidCamera(ds); vidFrame();
+  vidRec(`● Video ${Math.round(s / dur * 100)}% · ${hhmm(M.t0 + s * 1000)}`);
+  if (s >= dur){ setTimeout(() => vidStop(false), 800); VID.on = "fine"; return; }     // ultimo fotogramma tenuto un attimo
   requestAnimationFrame(vidLoop);
+}
+// a fine registrazione si rimette il replay com'era
+function vidFine(){
+  const o = VID.salvo; VID.on = false;
+  document.body.classList.remove("vmode");
+  if (o){ cfg.refMode = o.refMode; cfg.refMax = o.refMax; cfg.repPred = o.repPred; cfg.repVec = o.repVec; setSat(o.sat); fol = o.fol;
+    cfg.repPts = o.repPts; applyPts(); sel.clear(); o.sel.forEach(k => sel.add(k)); ptStyle(); VID.salvo = null; }
+  map.options.zoomSnap = 0.5; setTimeout(() => { map.invalidateSize(); grDraw(); draw(); }, 100);
 }
 function vidStop(annulla){
   if (!VID.on) return;
-  VID.on = false; VID.annulla = annulla;
-  document.body.classList.remove("rec"); $("rec").classList.remove("show");
+  VID.annulla = annulla; vidFine();
   try { VID.rec.stop(); } catch(e){}
-  draw();
+  if (annulla) $("rec").classList.remove("show");
 }
-async function vidSalva(){
+function vidPronto(){
   if (VID.annulla || !VID.chunks.length){ VID.chunks = []; return; }
   const ext = VID.mime.includes("mp4") ? "mp4" : "webm", blob = new Blob(VID.chunks, { type: VID.mime.split(";")[0] }); VID.chunks = [];
   const data = new Date(M.tc).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }), ora = hhmm(M.tc).replace(":", "");
   const nome = `${(M.name || "MMSI " + M.mmsi).replace(/[^\w ]+/g, "").trim().replace(/ +/g, "_")}_${VERSO(M).split(" ")[0].toLowerCase()}_${data}_${ora}.${ext}`;
-  const file = new File([blob], nome, { type: blob.type });
-  // sul telefono si apre la condivisione (Salva video / File); altrimenti si scarica
+  VID.pronto = { blob, nome };
+  if (/iPhone|iPad|Android/i.test(navigator.userAgent)) vidRec("✓ Video pronto", true);     // sul telefono serve un tocco per salvarlo
+  else vidSalva();
+}
+async function vidSalva(){
+  const P = VID.pronto; if (!P) return;
+  const file = new File([P.blob], P.nome, { type: P.blob.type });
+  $("rec").classList.remove("show"); VID.pronto = null;
   if (/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })){
-    try { await navigator.share({ files: [file], title: nome }); return; } catch(e){ if (e && e.name === "AbortError") return; }
+    try { await navigator.share({ files: [file], title: P.nome }); return; } catch(e){ if (e && e.name === "AbortError") return; }
   }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(P.blob); a.download = P.nome; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
-  hint("Video salvato: " + nome); setTimeout(() => hint(""), 4000);
+  hint("Video salvato: " + P.nome); setTimeout(() => hint(""), 4000);
 }
 
 /* ---------------- comandi ---------------- */

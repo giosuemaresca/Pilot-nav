@@ -1253,6 +1253,8 @@ function vista(c, z){
 // distanza (m) dal centro della nave alla cosa più vicina sulla carta: banchine, moli, dighe, segnalamenti, altre navi
 // (non rimorchiatori e pilotina, che le stanno attaccati). Si ricalcola al massimo 4 volte al secondo.
 const VIC = { t: 0, d: 1e9 };
+// lo zoom automatico non si allarga mai oltre la scala da 200 m (livello 15); più largo solo a mano
+const ZMIN_AUTO = 15;
 window._cam = () => ({ dv: Math.round(VIC.d), z: CAM.z && +CAM.z.toFixed(2), zoom: map.getZoom(), adatt: zAdatt, fol });
 function distVicino(p){
   const ora = performance.now(); if (ora - VIC.t < 250) return VIC.d; VIC.t = ora;
@@ -1289,9 +1291,9 @@ function camAdatt(dtRep, st){
     if (VID.on){ vista(st.c, Math.max(12.5, Math.min(18.5, st.z))); return; }      // video: zoom continuo (la carta la disegna il video)
     // sullo schermo: zoom a livelli interi (carta nitida, 1:1) con l'animazione di zoom della carta, come le app di mappe;
     // cambia solo quando serve davvero (differenza di almeno 0,7) e non più di una volta ogni 2 secondi; in mezzo la carta segue la nave
-    const zc = map.getZoom(), zt = Math.max(13, Math.min(18, Math.round(st.z * 2) / 2)), ora = performance.now();
+    const zc = map.getZoom(), zt = Math.max(ZMIN_AUTO, Math.min(18, Math.round(st.z * 2) / 2)), ora = performance.now();
     if (map._animatingZoom) return;
-    if (Math.abs(st.z - zc) >= 0.4 && zt !== zc && ora - (st.tz || 0) > 1500){ st.tz = ora; zAutoT = ora; map.setView(st.c, zt, { animate: true }); }
+    if (Math.abs(Math.max(ZMIN_AUTO, st.z) - zc) >= 0.4 && zt !== zc && ora - (st.tz || 0) > 1500){ st.tz = ora; zAutoT = ora; map.setView(st.c, zt, { animate: true }); }
     else map.panTo(st.c, { animate: false });
   } finally { camMuovo = false; }
 }

@@ -1250,15 +1250,36 @@ function vista(c, z){
   for (const id in map._layers){ const r = map._layers[id];
     if (r instanceof L.Canvas){ r._update(); r._redrawBounds = null; r._redraw(); } else if (r instanceof L.SVG) r._update(); }
 }
+// distanza (m) dal centro della nave alla cosa più vicina sulla carta: banchine, moli, dighe, segnalamenti, altre navi
+// (non rimorchiatori e pilotina, che le stanno attaccati). Si ricalcola al massimo 4 volte al secondo.
+const VIC = { t: 0, d: 1e9 };
+window._cam = () => ({ dv: Math.round(VIC.d), z: CAM.z && +CAM.z.toFixed(2), zoom: map.getZoom(), adatt: zAdatt, fol });
+function distVicino(p){
+  const ora = performance.now(); if (ora - VIC.t < 250) return VIC.d; VIC.t = ora;
+  const kx = Math.cos(p.lat * D2R) * 111320, ky = 111320, X = q => (q[1] - p.lon) * kx, Y = q => (q[0] - p.lat) * ky;
+  let best = 1e9;
+  for (const f of feats){
+    const P = f.pts; if (!P || !P.length) continue;
+    if (!f.line || P.length < 2){ best = Math.min(best, Math.hypot(X(P[0]), Y(P[0]))); continue; }
+    for (let i = 1; i < P.length; i++){
+      const ax = X(P[i - 1]), ay = Y(P[i - 1]), bx = X(P[i]), by = Y(P[i]), dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+  }
+  for (const w of (vis || [])){ if (w.o.type === 52 || w.o.type === 50) continue; best = Math.min(best, Math.max(0, Math.hypot(X([w.q.lat, w.q.lon]), Y([w.q.lat, w.q.lon])) - (w.d.loa || 60) / 2)); }
+  return VIC.d = best;
+}
 function camAdatt(dtRep, st){
   const p = ownP || at(M.track, s), mr = $("map").getBoundingClientRect(), half = Math.min(mr.width, mr.height) / 2;
   if (!half) return;
   const v = (p.sog || 0) / KN;
-  let R = Math.max(M.d.loa * 1.6, 180, v * 150 + M.d.loa * 0.8);
+  const dv = distVicino(p);
+  let R = Math.max(M.d.loa * 1.2, 140, feats.length || vis.length ? Math.min(dv * 1.7 + M.d.loa * 0.6, 2500) : 0, v * 90 + M.d.loa * 0.6);   // adattivo alla carta e alla velocità
   if (cfg.repPts && sel.size) R = Math.max(R, Math.min(cfg.refMax, 300) + M.d.loa * 0.6);    // le distanze devono restare nell'inquadratura
   R = Math.min(R, 3500);
   const zt = Math.log2(156543.03 * Math.cos(p.lat * D2R) * half / R);
-  const az = st.z == null ? 1 : 1 - Math.exp(-dtRep / 15), ac = st.c == null ? 1 : 1 - Math.exp(-dtRep / 5);   // zoom più reattivo
+  const az = st.z == null ? 1 : 1 - Math.exp(-dtRep / 8), ac = st.c == null ? 1 : 1 - Math.exp(-dtRep / 5);   // zoom più reattivo
   st.z = st.z == null ? zt : st.z + (zt - st.z) * az;
   const av = v > 0.4 && p.cog != null ? Math.min(R * 0.3, v * 50) : 0;
   const c = offset(p.lat, p.lon, av * Math.sin((p.cog || 0) * D2R), av * Math.cos((p.cog || 0) * D2R));
@@ -1268,9 +1289,9 @@ function camAdatt(dtRep, st){
     if (VID.on){ vista(st.c, Math.max(12.5, Math.min(18.5, st.z))); return; }      // video: zoom continuo (la carta la disegna il video)
     // sullo schermo: zoom a livelli interi (carta nitida, 1:1) con l'animazione di zoom della carta, come le app di mappe;
     // cambia solo quando serve davvero (differenza di almeno 0,7) e non più di una volta ogni 2 secondi; in mezzo la carta segue la nave
-    const zc = map.getZoom(), zt = Math.max(13, Math.min(18, Math.round(st.z))), ora = performance.now();
+    const zc = map.getZoom(), zt = Math.max(13, Math.min(18, Math.round(st.z * 2) / 2)), ora = performance.now();
     if (map._animatingZoom) return;
-    if (Math.abs(st.z - zc) >= 0.7 && zt !== zc && ora - (st.tz || 0) > 2000){ st.tz = ora; zAutoT = ora; map.setView(st.c, zt, { animate: true }); }
+    if (Math.abs(st.z - zc) >= 0.4 && zt !== zc && ora - (st.tz || 0) > 1500){ st.tz = ora; zAutoT = ora; map.setView(st.c, zt, { animate: true }); }
     else map.panTo(st.c, { animate: false });
   } finally { camMuovo = false; }
 }

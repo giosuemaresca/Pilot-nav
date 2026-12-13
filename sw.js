@@ -1,5 +1,5 @@
 // Cache offline: l'app e le tessere di carta già viste restano disponibili senza rete.
-const APP = "pilotnav-app-v12", TILES = "pilotnav-tiles-v1", MAX_TILES = 6000;
+const APP = "pilotnav-app-v13", TILES = "pilotnav-tiles-v1", MAX_TILES = 6000;
 const SHELL = ["./", "index.html", "manovre.html", "manifest.webmanifest", "icon-180.png",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
   "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"];

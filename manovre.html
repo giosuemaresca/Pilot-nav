@@ -332,7 +332,7 @@ function disegnaElenco(giorni){
     const gg = giorno(m.tc); if (gg !== g){ g = gg; h += `<div class="day">${esc(gg)}</div>`; }
     const dur = Math.round((m.t1 - m.t0) / 60000);
     h += `<div class="mr" data-f="${esc(m.file)}"><span class="ora">${hhmm(m.tc)}</span><span class="tg ${m.dir}">${esc(VERSO(m))}</span>` +
-      `<span class="nm"><b>${esc(m.name || "MMSI " + m.mmsi)}</b><span>${m.loa ? m.loa + "×" + m.beam + " m · " : ""}${TIPO(m.type) ? TIPO(m.type) + " · " : ""}${dur} min${m.maxsog ? " · max " + m.maxsog.toFixed(1) + " kn" : ""}${m.rim ? " · " + m.rim + " rim." : ""}</span></span><button class="vb" data-v="${esc(m.file)}" aria-label="Esporta video">🎬 Video</button></div>`;
+      `<span class="nm"><b>${esc(m.name || "MMSI " + m.mmsi)}</b><span>${m.loa ? m.loa + "×" + m.beam + " m · " : ""}${TIPO(m.type) ? TIPO(m.type) + " · " : ""}${dur} min${m.maxsog ? " · max " + m.maxsog.toFixed(1) + " kn" : ""}${m.rim ? " · " + m.rim + " rim." : ""}</span></span><button class="vb" data-v="${esc(m.file)}" aria-label="Esporta video">⬇ Esporta</button></div>`;
   }
   $("rows").innerHTML = h + diagHtml();
 }
@@ -1038,11 +1038,8 @@ function vidMappa(c, x0, y0, w, h){
   const R = r => [x0 + (r.left - mr.left) * k, y0 + (r.top - mr.top) * k, r.width * k, r.height * k];
   const tp = map.getPane("tilePane"), f = getComputedStyle(tp).filter;
   if (f && f !== "none" && "filter" in c) c.filter = f;
-  for (const img of tp.querySelectorAll("img.leaflet-tile-loaded")){
-    if (!img.crossOrigin || !img.naturalWidth) continue;
-    const op = +getComputedStyle(img.parentElement.parentElement).opacity || 1; c.globalAlpha = op;
-    try { c.drawImage(img, ...R(img.getBoundingClientRect())); } catch(e){}
-  }
+  // tessere scaricate a parte (non quelle dello schermo): così la carta c'è sempre nel video
+  for (const t of vidTessere()){ const b = TES.get(t.url); if (b && b !== 1 && b !== 2) c.drawImage(b, x0 + t.x * k, y0 + t.y * k, t.w * k + 0.6, t.w * k + 0.6); }
   c.globalAlpha = 1; if ("filter" in c) c.filter = "none";
   for (const cv of $("map").querySelectorAll(".leaflet-pane canvas")){ const r = cv.getBoundingClientRect(); if (r.width && r.height) try { c.drawImage(cv, ...R(r)); } catch(e){} }
   // etichette (nomi delle navi, distanze, riferimenti)
@@ -1182,10 +1179,36 @@ async function vidStart(){
   VID.t = 0; requestAnimationFrame(vidLoop);
 }
 function vidProg(t, f){ $("vov").classList.add("show"); $("vovT").textContent = t; $("vovB").style.width = Math.round((f || 0) * 100) + "%"; }
-// aspetta che le tessere della carta siano caricate (al massimo ms)
+// tessere della carta per il video: scaricate direttamente o, se il browser non ci riesce, tramite la dashboard
+const TES = new Map();                                       // url -> ImageBitmap | 1 (in arrivo) | 2 (errore)
+function vidTessere(){
+  const out = [], zm = map.getZoom(), sz = map.getSize(), nw = map.containerPointToLatLng([0, 0]);
+  const strati = [[cfg.sat ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" : "https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19],
+                  ["https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", 18]];
+  for (const [tpl, maxZ] of strati){
+    const z = Math.max(0, Math.min(maxZ, Math.round(zm))), f = Math.pow(2, zm - z), tl = map.project(nw, z), n = Math.pow(2, z);
+    for (let x = Math.floor(tl.x / 256); x * 256 < tl.x + sz.x / f; x++)
+      for (let y = Math.floor(tl.y / 256); y * 256 < tl.y + sz.y / f; y++){
+        if (y < 0 || y >= n) continue;
+        const xx = ((x % n) + n) % n;
+        out.push({ url: tpl.replace("{z}", z).replace("{x}", xx).replace("{y}", y), x: (x * 256 - tl.x) * f, y: (y * 256 - tl.y) * f, w: 256 * f });
+      }
+  }
+  return out;
+}
+async function tesScarica(url){
+  if (TES.has(url)) return;
+  TES.set(url, 1);
+  const prova = async u => { const r = await fetch(u, { mode: "cors", cache: "force-cache" }); if (!r.ok) throw new Error(r.status); return createImageBitmap(await r.blob()); };
+  try { TES.set(url, await prova(url)); }
+  catch(e){ try { if (!DASH) throw e; TES.set(url, await prova("/api/tessera?u=" + encodeURIComponent(url))); } catch(e2){ TES.set(url, 2); } }
+  if (TES.size > 1500){ for (const [u, b] of TES){ if (b && b.close) b.close(); TES.delete(u); if (TES.size < 1000) break; } }
+}
+// aspetta (al massimo ms) le tessere che servono per l'inquadratura attuale
 async function tessere(ms){
+  const lista = vidTessere().map(t => t.url); lista.forEach(tesScarica);
   const t0 = performance.now();
-  while (performance.now() - t0 < ms && [osm, sat, sea].some(l => map.hasLayer(l) && l.isLoading && l.isLoading())) await pausa(40);
+  while (performance.now() - t0 < ms && lista.some(u => TES.get(u) === 1)) await pausa(25);
 }
 function caricaScript(src){ return new Promise((ok, ko) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = () => ko(new Error("libreria video non scaricata")); document.head.appendChild(e); }); }
 // percorso veloce (PC e Pilot Nav): fotogrammi codificati in H.264 uno dopo l'altro, senza aspettare il tempo reale
@@ -1207,10 +1230,7 @@ async function vidVeloceRun(){
     if (errore) throw errore;
     const ds = Math.min(dur - s, k ? passo : 0); s += ds; if (k === 0) VID.ult = null;
     draw(); vidCamera(ds);
-    const zNow = map.getZoom(), cNow = map.getCenter();
-    if (!VID.ult || Math.abs(zNow - VID.ult.z) > 0.5 || map.distance(cNow, VID.ult.c) > 200 * Math.pow(2, 17 - zNow)){
-      await tessere(1500); VID.ult = { z: zNow, c: cNow };                    // carta spostata: si aspettano le tessere nuove
-    } else await tessere(30);
+    await tessere(4000);                                                     // tessere dell'inquadratura (già in memoria quasi sempre)
     const r = map._renderer; if (r && r._redraw){ r._redrawBounds = null; r._redraw(); }
     vidFrame();
     const vf = new VideoFrame(VID.cv, { timestamp: Math.round(k * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
@@ -1226,7 +1246,7 @@ function vidLoop(t){
   if (!VID.on) return;
   const dt = VID.t ? Math.min((t - VID.t) / 1000, 0.1) : 0; VID.t = t;
   const ds = Math.min(dur - s, dt * VID.spd); s += ds;
-  draw(); vidCamera(ds); vidFrame();
+  draw(); vidCamera(ds); vidTessere().forEach(t => tesScarica(t.url)); vidFrame();
   vidProg(`Creo il video… ${Math.round(s / dur * 100)}%`, s / dur);
   if (s >= dur){ setTimeout(() => vidStop(false), 800); VID.on = "fine"; return; }     // ultimo fotogramma tenuto un attimo
   requestAnimationFrame(vidLoop);

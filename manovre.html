@@ -153,6 +153,11 @@ body.vmode #replay{position:fixed;inset:0;z-index:1500;background:var(--bg)}
 #rec.show{display:flex}
 #rec button{background:#fff;color:#c62828;border:0;border-radius:14px;font-weight:800;padding:3px 10px}
 #rec.fine{background:#2f8f5b}#rec.fine button{color:#2f8f5b}
+#vov{position:fixed;inset:0;z-index:2050;background:var(--bg);display:none;align-items:center;justify-content:center;text-align:center}
+#vov.show{display:flex}
+#vov>div{width:min(320px,80vw);display:flex;flex-direction:column;gap:12px;align-items:stretch;font-size:16px}
+#vov .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}#vov .bar i{display:block;height:100%;width:0;background:var(--accent)}
+#vov button{height:40px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:800}
 
 /* tema chiaro: dentro la Dashboard piloti quando il dispositivo è in modalità chiara (PC), stessi colori e stile della dashboard */
 body.chiaro{--bg:#f3f5f7;--panel:#ffffff;--card:#ffffff;--line:#e1e6eb;--text:#14202b;--muted:#5d6b78;--accent:#0e6e8c;--own:#ff9800;--stb:#2f8f5b;--prt:#c0392b;--glass:rgba(255,255,255,.94);--prog:rgba(14,110,140,.10)}
@@ -241,19 +246,16 @@ body.chiaro #ctl{background:var(--bg)}
 </div>
 
 <div id="vid"><div class="box">
-  <h3 id="vTit">Video della manovra</h3>
-  <label>Velocità del video <select id="vSpd"><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></label>
-  <div class="tit">Distanze laterali dai punti della nave</div>
-  <div class="pts" id="vPts"></div>
-  <label>Distanza da <select id="vRef"><option value="all">tutto (il più vicino)</option><option value="quays">banchine e moli</option><option value="marks">segnalamenti</option><option value="ships">altre navi</option></select></label>
-  <label>Entro <select id="vMax"><option value="200">200 m</option><option value="500">500 m</option><option value="1000">1000 m</option></select></label>
-  <div class="tit">Sulla carta</div>
-  <label id="vPredL">Previsione <input type="checkbox" id="vPred"></label>
-  <label id="vVecL">Vettori <input type="checkbox" id="vVec"></label>
-  <label>Satellite <input type="checkbox" id="vSat"></label>
+  <h3 id="vTit">Scarica video</h3>
+  <label>Velocità <select id="vSpd"><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option></select></label>
+  <label>Previsione <select id="vPred"><option value="0">no</option><option value="1">1 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option></select></label>
+  <label>Vettori <select id="vVec"><option value="0">no</option><option value="1">1 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option></select></label>
+  <div class="tit">Distanze laterali</div>
+  <div class="pts" id="vPts"><label><input type="checkbox" value="PR"> Prua</label><label><input type="checkbox" value="MD,MS"> Masconi</label><label><input type="checkbox" value="GD,GS"> Giardinetti</label><label><input type="checkbox" value="PP"> Poppa</label></div>
   <div class="st" id="vSt"></div>
-  <div class="bt"><button id="vClose">Annulla</button><button class="go" id="vGo">● Registra</button></div>
+  <div class="bt"><button id="vClose">Annulla</button><button class="go" id="vGo">⬇ Scarica video</button></div>
 </div></div>
+<div id="vov"><div><b id="vovT">Creo il video…</b><div class="bar"><i id="vovB"></i></div><button id="vovX">Annulla</button></div></div>
 <div id="rec"><span id="recT">Video…</span><button id="recX">Ferma</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -796,7 +798,7 @@ function updateDist(p){
   const tq = targetLL();
   if (tq) dot("tgt", tq, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1 });
   // la ricerca del riferimento più vicino è il calcolo più pesante: durante il play si rifà ogni 120 ms
-  const adesso = performance.now(), ricalcola = !(playing || VID.on) || adesso - (updateDist.t || 0) > 120;
+  const adesso = performance.now(), ricalcola = !!VID.on || !playing || adesso - (updateDist.t || 0) > 120;
   if (ricalcola) updateDist.t = adesso;
   updateDist.r = updateDist.r || {}; updateDist.list = [];
   for (const k of ORD){
@@ -1001,33 +1003,30 @@ $("bRel").addEventListener("click", () => full(false));
    Il video si registra mentre scorre (MediaRecorder): a 16× una manovra di 25 minuti dura circa 1 minuto e mezzo. */
 const vidMime = () => ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
   .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
-// il video si sceglie dall'elenco (🎬 accanto al nome): velocità, distanze laterali e cosa mostrare sulla carta
+// video dall'elenco (🎬): si crea senza mostrarlo, manovra completa, e si scarica
 let vidFile = null;
-const VOPT = Object.assign({ spd: 16, pts: ["MD", "GD", "MS", "GS"], ref: "all", max: 200, pred: true, vec: true, sat: false }, cfg.vid || {});
-$("vPts").innerHTML = ORD.map(k => `<label><input type="checkbox" value="${k}"> ${PTN[k]}</label>`).join("");
-const vidOk = () => !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && vidMime());
+const VOPT = Object.assign({ spd: 16, pts: ["MD", "MS", "GD", "GS"], pred: 3, vec: 2 }, cfg.vid || {});
+if (typeof VOPT.pred !== "number") VOPT.pred = 3; if (typeof VOPT.vec !== "number") VOPT.vec = 2;
+const vidVeloce = () => !!(window.VideoEncoder && window.VideoFrame && window.isSecureContext);
+const vidOk = () => vidVeloce() || !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && vidMime());
 function vidSt(){
   const m = elenco.find(x => x.file === vidFile), sec = m ? Math.ceil((m.t1 - m.t0) / 1000 / (+$("vSpd").value || 16)) : 0;
-  $("vSt").textContent = !vidOk() ? "Questo browser non può registrare video." :
-    `Durata del video circa ${sec >= 60 ? Math.floor(sec / 60) + " min " : ""}${sec % 60} s (${vidMime().includes("mp4") ? "MP4" : "WebM"}), manovra completa. ` +
-    "La carta segue la nave con lo zoom che si adatta da solo. Durante la registrazione tieni la pagina aperta e lo schermo acceso.";
+  $("vSt").textContent = !vidOk() ? "Questo browser non può creare video." : `Video di ${sec >= 60 ? Math.floor(sec / 60) + " min " : ""}${sec % 60} s, manovra completa.`;
   $("vGo").disabled = !vidOk();
 }
 function vidDialog(file){
   const m = elenco.find(x => x.file === file); vidFile = file;
-  $("vTit").textContent = "Video · " + (m ? (m.name || "MMSI " + m.mmsi) + " · " + VERSO(m) : "manovra");
-  $("vSpd").value = String(VOPT.spd);
-  $("vPts").querySelectorAll("input").forEach(c => c.checked = VOPT.pts.includes(c.value));
-  $("vRef").value = VOPT.ref; $("vMax").value = String(VOPT.max);
-  $("vPred").checked = VOPT.pred; $("vVec").checked = VOPT.vec; $("vSat").checked = VOPT.sat;
-  $("vPredL").firstChild.textContent = `Previsione (${cfg.repPred || 3} min) `; $("vVecL").firstChild.textContent = `Vettori (${cfg.repVec || 2} min) `;
+  $("vTit").textContent = "Scarica video · " + (m ? (m.name || "MMSI " + m.mmsi) : "manovra");
+  $("vSpd").value = String(VOPT.spd); $("vPred").value = String(VOPT.pred); $("vVec").value = String(VOPT.vec);
+  $("vPts").querySelectorAll("input").forEach(c => c.checked = c.value.split(",").every(k => VOPT.pts.includes(k)));
   vidSt(); $("vid").classList.add("show");
 }
 $("vSpd").onchange = vidSt;
 $("vClose").onclick = () => $("vid").classList.remove("show");
 $("vid").onclick = e => { if (e.target === $("vid")) $("vid").classList.remove("show"); };
 $("vGo").onclick = () => vidStart();
-$("recX").onclick = () => { if (VID.on) vidStop(true); else if (VID.pronto) vidSalva(); };
+$("vovX").onclick = () => vidStop(true);
+$("recX").onclick = () => vidSalva();
 
 function rrect(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function fitTxt(c, t, maxW){ if (c.measureText(t).width <= maxW) return t; while (t.length > 1 && c.measureText(t + "…").width > maxW) t = t.slice(0, -1); return t + "…"; }
@@ -1143,23 +1142,23 @@ function setSat(on){ if (!!cfg.sat === !!on) return; cfg.sat = !!on; map.removeL
 async function vidStart(){
   if (VID.on || !vidFile) return;
   const mime = vidMime(); if (!mime) return;
-  Object.assign(VOPT, { spd: +$("vSpd").value || 16, pts: [...$("vPts").querySelectorAll("input:checked")].map(c => c.value), ref: $("vRef").value,
-    max: +$("vMax").value || 200, pred: $("vPred").checked, vec: $("vVec").checked, sat: $("vSat").checked });
+  Object.assign(VOPT, { spd: +$("vSpd").value || 16, pts: [...$("vPts").querySelectorAll("input:checked")].flatMap(c => c.value.split(",")),
+    pred: +$("vPred").value || 0, vec: +$("vVec").value || 0 });
   cfg.vid = VOPT; try { const all = JSON.parse(localStorage.getItem("pilotnav") || "{}"); all.vid = VOPT; localStorage.setItem("pilotnav", JSON.stringify(all)); } catch(e){}
-  $("vid").classList.remove("show"); VID.pronto = null;
-  VID.on = true; vidRec("Preparo il video…");
+  $("vid").classList.remove("show"); VID.pronto = null; VID.annulla = false;
+  VID.on = true; vidProg("Preparo il video…", 0);
   await apri(vidFile);
-  if (!M){ VID.on = false; vidRec("Manovra non disponibile", false); setTimeout(() => $("rec").classList.remove("show"), 3000); return; }
+  if (!M){ VID.on = false; $("vov").classList.remove("show"); hint("Manovra non disponibile"); setTimeout(() => hint(""), 3000); return; }
   for (let k = 0; k < 50 && featLoading; k++) await pausa(200);              // riferimenti per le distanze
   VID.salvo = { repPts: cfg.repPts, refMode: cfg.refMode, refMax: cfg.refMax, repPred: cfg.repPred, repVec: cfg.repVec, sat: cfg.sat, fol, sel: [...sel] };
-  cfg.refMode = VOPT.ref; cfg.refMax = VOPT.max; if (!VOPT.pred) cfg.repPred = 0; if (!VOPT.vec) cfg.repVec = 0;
-  setSat(VOPT.sat);
+  cfg.refMode = "all"; cfg.refMax = 200; cfg.repPred = VOPT.pred; cfg.repVec = VOPT.vec;
   cfg.repPts = VOPT.pts.length > 0; applyPts(); sel.clear(); VOPT.pts.forEach(k => sel.add(k)); target = null; picking = false; ptStyle(); updateDist.r = {};
   document.body.classList.add("vmode"); await pausa(100);
   map.invalidateSize({ animate: false }); map.options.zoomSnap = 0; fol = false;
   playing = false; $("play").textContent = "▶"; s = 0; VID.zz = VID.cc = null;
   draw(); vidCamera(0); draw(); vidCamera(0);
-  await pausa(1800);                                                          // tessere della carta
+  await tessere(2500);                                                        // tessere della carta
+  if (VID.annulla) return;
   const mr = $("map").getBoundingClientRect();
   const W = mr.width >= mr.height ? 1280 : 720, u = W / (mr.width >= mr.height ? 900 : 560);
   const pal = { bg: css("--bg"), panel: css("--panel"), card: css("--card"), line: css("--line"), text: css("--text"), muted: css("--muted"), accent: css("--accent"),
@@ -1171,47 +1170,92 @@ async function vidStart(){
   Object.assign(VID, { cv, c: cv.getContext("2d"), W, H, u, hm: H - h1 - h2 - h3, h1, h2, h3, pal, meteo, chunks: [], annulla: false, spd: VOPT.spd,
     font: getComputedStyle(document.body).fontFamily || "sans-serif" });
   vidFrame();
+  if (vidVeloce()){ try { await vidVeloceRun(); } catch(e){ console.error(e); if (!VID.annulla){ vidFine(); hint("Video non riuscito: " + (e.message || e)); setTimeout(() => hint(""), 5000); } } return; }
   const st = cv.captureStream(30);
   let rec;
-  try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 3e6 }); }
-  catch(e){ try { rec = new MediaRecorder(st); } catch(e2){ vidFine(); vidRec("Registrazione video non disponibile", false); setTimeout(() => $("rec").classList.remove("show"), 3000); return; } }
+  try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 2e6 }); }
+  catch(e){ try { rec = new MediaRecorder(st); } catch(e2){ vidFine(); hint("Video non disponibile su questo browser"); setTimeout(() => hint(""), 3000); return; } }
   VID.rec = rec; VID.mime = rec.mimeType || mime;
   rec.ondataavailable = e => { if (e.data && e.data.size) VID.chunks.push(e.data); };
   rec.onstop = vidPronto;
   rec.start(1000);
   VID.t = 0; requestAnimationFrame(vidLoop);
 }
+function vidProg(t, f){ $("vov").classList.add("show"); $("vovT").textContent = t; $("vovB").style.width = Math.round((f || 0) * 100) + "%"; }
+// aspetta che le tessere della carta siano caricate (al massimo ms)
+async function tessere(ms){
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms && [osm, sat, sea].some(l => map.hasLayer(l) && l.isLoading && l.isLoading())) await pausa(40);
+}
+function caricaScript(src){ return new Promise((ok, ko) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = () => ko(new Error("libreria video non scaricata")); document.head.appendChild(e); }); }
+// percorso veloce (PC e Pilot Nav): fotogrammi codificati in H.264 uno dopo l'altro, senza aspettare il tempo reale
+async function vidVeloceRun(){
+  if (!window.Mp4Muxer) await caricaScript("https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js");
+  const W = VID.W, H = VID.H, FPS = 30;
+  let codec = null;
+  for (const c of ["avc1.640028", "avc1.4D0028", "avc1.42E028", "avc1.42001f"]){
+    try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 2e6, framerate: FPS }); if (r.supported){ codec = c; break; } } catch(e){}
+  }
+  if (!codec) throw new Error("H.264 non disponibile");
+  const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: W, height: H }, fastStart: "in-memory" });
+  let errore = null;
+  const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { errore = e; } });
+  enc.configure({ codec, width: W, height: H, bitrate: 2e6, framerate: FPS, avc: { format: "avc" } });
+  const passo = VID.spd / FPS, n = Math.ceil(dur / passo) + FPS;           // + 1 s fermo sull'ultimo fotogramma
+  for (let k = 0; k < n; k++){
+    if (VID.annulla) { try { enc.close(); } catch(e){} return; }
+    if (errore) throw errore;
+    const ds = Math.min(dur - s, k ? passo : 0); s += ds;
+    draw(); vidCamera(ds);
+    if (k % 3 === 0) await tessere(400);                                    // dopo uno spostamento della carta
+    const r = map._renderer; if (r && r._redraw){ r._redrawBounds = null; r._redraw(); }
+    vidFrame();
+    const vf = new VideoFrame(VID.cv, { timestamp: Math.round(k * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+    enc.encode(vf, { keyFrame: k % (FPS * 2) === 0 }); vf.close();
+    while (enc.encodeQueueSize > 8) await pausa(5);
+    if (k % 4 === 0){ vidProg(`Creo il video… ${Math.round(k / n * 100)}%`, k / n); await pausa(0); }
+  }
+  await enc.flush(); enc.close(); muxer.finalize();
+  vidFine();
+  vidFile2(new Blob([muxer.target.buffer], { type: "video/mp4" }), "mp4");
+}
 function vidLoop(t){
   if (!VID.on) return;
   const dt = VID.t ? Math.min((t - VID.t) / 1000, 0.1) : 0; VID.t = t;
   const ds = Math.min(dur - s, dt * VID.spd); s += ds;
   draw(); vidCamera(ds); vidFrame();
-  vidRec(`● Video ${Math.round(s / dur * 100)}% · ${hhmm(M.t0 + s * 1000)}`);
+  vidProg(`Creo il video… ${Math.round(s / dur * 100)}%`, s / dur);
   if (s >= dur){ setTimeout(() => vidStop(false), 800); VID.on = "fine"; return; }     // ultimo fotogramma tenuto un attimo
   requestAnimationFrame(vidLoop);
 }
 // a fine registrazione si rimette il replay com'era
 function vidFine(){
   const o = VID.salvo; VID.on = false;
-  document.body.classList.remove("vmode");
+  document.body.classList.remove("vmode"); $("vov").classList.remove("show");
   if (o){ cfg.refMode = o.refMode; cfg.refMax = o.refMax; cfg.repPred = o.repPred; cfg.repVec = o.repVec; setSat(o.sat); fol = o.fol;
     cfg.repPts = o.repPts; applyPts(); sel.clear(); o.sel.forEach(k => sel.add(k)); ptStyle(); VID.salvo = null; }
-  map.options.zoomSnap = 0.5; setTimeout(() => { map.invalidateSize(); grDraw(); draw(); }, 100);
+  map.options.zoomSnap = 0.5;
+  $("bRel").onclick();                       // si torna all'elenco: il video si crea senza aprire il replay
 }
 function vidStop(annulla){
   if (!VID.on) return;
   VID.annulla = annulla; vidFine();
   try { VID.rec.stop(); } catch(e){}
-  if (annulla) $("rec").classList.remove("show");
+
 }
 function vidPronto(){
   if (VID.annulla || !VID.chunks.length){ VID.chunks = []; return; }
-  const ext = VID.mime.includes("mp4") ? "mp4" : "webm", blob = new Blob(VID.chunks, { type: VID.mime.split(";")[0] }); VID.chunks = [];
+  vidFile2(new Blob(VID.chunks, { type: VID.mime.split(";")[0] }), VID.mime.includes("mp4") ? "mp4" : "webm"); VID.chunks = [];
+}
+function vidPronta(){
+  if (/iPhone|iPad|Android/i.test(navigator.userAgent)) vidRec("✓ Video pronto", true);     // sul telefono serve un tocco per salvarlo
+  else vidSalva();
+}
+function vidFile2(blob, ext){
   const data = new Date(M.tc).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }), ora = hhmm(M.tc).replace(":", "");
   const nome = `${(M.name || "MMSI " + M.mmsi).replace(/[^\w ]+/g, "").trim().replace(/ +/g, "_")}_${VERSO(M).split(" ")[0].toLowerCase()}_${data}_${ora}.${ext}`;
   VID.pronto = { blob, nome };
-  if (/iPhone|iPad|Android/i.test(navigator.userAgent)) vidRec("✓ Video pronto", true);     // sul telefono serve un tocco per salvarlo
-  else vidSalva();
+  vidPronta();
 }
 async function vidSalva(){
   const P = VID.pronto; if (!P) return;

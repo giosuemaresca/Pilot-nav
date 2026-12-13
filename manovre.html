@@ -147,6 +147,17 @@ body.full #wInfo #info .pill{max-width:calc(100vw - 50px)}
 #vid button{flex:1;height:40px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:800}
 #vid button.go{background:var(--accent);color:#000;border-color:var(--accent)}
 .mr .vb{flex:0 0 auto;background:var(--card);border:1px solid var(--line);border-radius:9px;height:34px;padding:0 10px;font-weight:800;font-size:13px;color:var(--accent)}
+/* telefono: orario e tipo uno sopra l'altro, il nome della nave ha tutto lo spazio e va a capo; Esporta diventa solo ⬇ */
+@media (max-width:600px){
+  .mr{display:grid;grid-template-columns:104px 1fr auto;column-gap:10px;row-gap:4px;align-items:center}
+  .mr .tg{font-size:11px;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mr .ora{grid-row:1;grid-column:1;width:auto}
+  .mr .tg{grid-row:2;grid-column:1;justify-self:start}
+  .mr .nm{grid-row:1/3;grid-column:2}
+  .mr .nm b{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+  .mr .vb{grid-row:1/3;grid-column:3;padding:0 12px;font-size:17px}
+  .mr .vb .t{display:none}
+}
 body.vmode .hdr,body.vmode #wData,body.vmode #wCtl,body.vmode #wTools,body.vmode #wInfo,body.vmode #dist,body.vmode #opt,body.vmode #hint,body.vmode .leaflet-control-container{display:none!important}
 body.vmode #replay{position:fixed;inset:0;z-index:1500;background:var(--bg)}
 #rec{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:2100;background:#c62828;color:#fff;font-weight:800;font-size:13px;padding:7px 10px 7px 12px;border-radius:20px;display:none;align-items:center;gap:10px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3)}
@@ -338,7 +349,7 @@ function disegnaElenco(giorni){
     const gg = giorno(m.tc); if (gg !== g){ g = gg; h += `<div class="day">${esc(gg)}</div>`; }
     const dur = Math.round((m.t1 - m.t0) / 60000);
     h += `<div class="mr" data-f="${esc(m.file)}"><span class="ora">${hhmm(m.tc)}</span><span class="tg ${m.dir}">${esc(VERSO(m))}</span>` +
-      `<span class="nm"><b>${esc(m.name || "MMSI " + m.mmsi)}</b><span>${m.loa ? m.loa + "×" + m.beam + " m · " : ""}${TIPO(m.type) ? TIPO(m.type) + " · " : ""}${dur} min${m.maxsog ? " · max " + m.maxsog.toFixed(1) + " kn" : ""}${m.rim ? " · " + m.rim + " rim." : ""}</span></span><button class="vb" data-v="${esc(m.file)}" aria-label="Esporta video">⬇ Esporta</button></div>`;
+      `<span class="nm"><b>${esc(m.name || "MMSI " + m.mmsi)}</b><span>${m.loa ? m.loa + "×" + m.beam + " m · " : ""}${TIPO(m.type) ? TIPO(m.type) + " · " : ""}${dur} min${m.maxsog ? " · max " + m.maxsog.toFixed(1) + " kn" : ""}${m.rim ? " · " + m.rim + " rim." : ""}</span></span><button class="vb" data-v="${esc(m.file)}" aria-label="Esporta video">⬇<span class="t"> Esporta</span></button></div>`;
   }
   $("rows").innerHTML = h + diagHtml();
 }

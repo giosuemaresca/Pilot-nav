@@ -798,7 +798,7 @@ function updateDist(p){
   const tq = targetLL();
   if (tq) dot("tgt", tq, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1 });
   // la ricerca del riferimento più vicino è il calcolo più pesante: durante il play si rifà ogni 120 ms
-  const adesso = performance.now(), ricalcola = !!VID.on || !playing || adesso - (updateDist.t || 0) > 120;
+  const adesso = performance.now(), ricalcola = (VID.on ? (VID.k = (VID.k || 0) + 1) % 2 === 1 : !playing) || adesso - (updateDist.t || 0) > 120;
   if (ricalcola) updateDist.t = adesso;
   updateDist.r = updateDist.r || {}; updateDist.list = [];
   for (const k of ORD){
@@ -1191,7 +1191,7 @@ function caricaScript(src){ return new Promise((ok, ko) => { const e = document.
 // percorso veloce (PC e Pilot Nav): fotogrammi codificati in H.264 uno dopo l'altro, senza aspettare il tempo reale
 async function vidVeloceRun(){
   if (!window.Mp4Muxer) await caricaScript("https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js");
-  const W = VID.W, H = VID.H, FPS = 30;
+  const W = VID.W, H = VID.H, FPS = 20;                                     // 20 fotogrammi al secondo: fluido e il doppio più veloce da creare
   let codec = null;
   for (const c of ["avc1.640028", "avc1.4D0028", "avc1.42E028", "avc1.42001f"]){
     try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 2e6, framerate: FPS }); if (r.supported){ codec = c; break; } } catch(e){}
@@ -1205,15 +1205,18 @@ async function vidVeloceRun(){
   for (let k = 0; k < n; k++){
     if (VID.annulla) { try { enc.close(); } catch(e){} return; }
     if (errore) throw errore;
-    const ds = Math.min(dur - s, k ? passo : 0); s += ds;
+    const ds = Math.min(dur - s, k ? passo : 0); s += ds; if (k === 0) VID.ult = null;
     draw(); vidCamera(ds);
-    if (k % 3 === 0) await tessere(400);                                    // dopo uno spostamento della carta
+    const zNow = map.getZoom(), cNow = map.getCenter();
+    if (!VID.ult || Math.abs(zNow - VID.ult.z) > 0.5 || map.distance(cNow, VID.ult.c) > 200 * Math.pow(2, 17 - zNow)){
+      await tessere(1500); VID.ult = { z: zNow, c: cNow };                    // carta spostata: si aspettano le tessere nuove
+    } else await tessere(30);
     const r = map._renderer; if (r && r._redraw){ r._redrawBounds = null; r._redraw(); }
     vidFrame();
     const vf = new VideoFrame(VID.cv, { timestamp: Math.round(k * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
     enc.encode(vf, { keyFrame: k % (FPS * 2) === 0 }); vf.close();
     while (enc.encodeQueueSize > 8) await pausa(5);
-    if (k % 4 === 0){ vidProg(`Creo il video… ${Math.round(k / n * 100)}%`, k / n); await pausa(0); }
+    if (k % 10 === 0){ vidProg(`Creo il video… ${Math.round(k / n * 100)}%`, k / n); await pausa(0); }
   }
   await enc.flush(); enc.close(); muxer.finalize();
   vidFine();

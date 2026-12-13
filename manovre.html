@@ -459,7 +459,7 @@ function initMap(){
   zoneCarta(map);
   L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(map);
   map.on("dragstart", () => { fol = false; $("bFol").classList.remove("on"); });
-  map.on("zoomstart", () => { if (!camMuovo) zAdatt = false; });        // zoom cambiato a mano: resta quello
+  map.on("zoomstart", () => { if (!camMuovo && performance.now() - zAutoT > 800) zAdatt = false; });   // zoom a mano (non quello automatico, che parte un attimo dopo)        // zoom cambiato a mano: resta quello
   map.on("click", tocco);
   map.on("zoomend", () => { if (!camMuovo) draw(); });
   lay = L.layerGroup().addTo(map);
@@ -496,7 +496,7 @@ const fmtD = d => d < 1000 ? Math.round(d) + " m" : (d / 1852).toFixed(2) + " nm
 /* ---------------- manovra ---------------- */
 let M = null, s = 0, dur = 0, playing = false, fol = true, lay = null;
 const VID = { on: false };
-let zAdatt = true, camMuovo = false;
+let zAdatt = true, camMuovo = false, zAutoT = 0;
 const CAM = { z: null, c: null, s: null, zv: null, tv: 0 };
 if (cfg.repPred == null || !(cfg.repPred >= 0)) cfg.repPred = 3;
 if (cfg.repVec == null || !(cfg.repVec >= 0)) cfg.repVec = 2;
@@ -1270,7 +1270,7 @@ function camAdatt(dtRep, st){
     // cambia solo quando serve davvero (differenza di almeno 0,7) e non più di una volta ogni 2 secondi; in mezzo la carta segue la nave
     const zc = map.getZoom(), zt = Math.max(13, Math.min(18, Math.round(st.z))), ora = performance.now();
     if (map._animatingZoom) return;
-    if (Math.abs(st.z - zc) >= 0.7 && zt !== zc && ora - (st.tz || 0) > 2000){ st.tz = ora; map.setView(st.c, zt, { animate: true }); }
+    if (Math.abs(st.z - zc) >= 0.7 && zt !== zc && ora - (st.tz || 0) > 2000){ st.tz = ora; zAutoT = ora; map.setView(st.c, zt, { animate: true }); }
     else map.panTo(st.c, { animate: false });
   } finally { camMuovo = false; }
 }

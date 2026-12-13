@@ -347,7 +347,7 @@ $("rows").onclick = e => { const v = e.target.closest(".vb"); if (v){ e.stopProp
 let map = null, osm, sat, sea;
 function initMap(){
   if (map) return;
-  map = L.map("map", { zoomControl: false, maxZoom: 21, zoomSnap: 0.5, attributionControl: true, preferCanvas: true }).setView(RIF, 15);
+  map = L.map("map", { zoomControl: false, maxZoom: 21, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 90, attributionControl: true, preferCanvas: true }).setView(RIF, 15);
   window._rep = { map: () => map, pt: k => ptMk[k] && map.latLngToContainerPoint(ptMk[k].getLatLng()), nave: () => ownP };      // usato solo per le prove
   osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap", crossOrigin: "anonymous" });
   sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 21, maxNativeZoom: 19, attribution: "Esri World Imagery", crossOrigin: "anonymous" });
@@ -355,8 +355,9 @@ function initMap(){
   (cfg.sat ? sat : osm).addTo(map); sea.addTo(map);
   L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(map);
   map.on("dragstart", () => { fol = false; $("bFol").classList.remove("on"); });
+  map.on("zoomstart", () => { if (!camMuovo) zAdatt = false; });        // zoom cambiato a mano: resta quello
   map.on("click", tocco);
-  map.on("zoomend", () => draw());
+  map.on("zoomend", () => { if (!camMuovo) draw(); });
   lay = L.layerGroup().addTo(map);
   refLayer = L.layerGroup();
   initPts();
@@ -391,6 +392,8 @@ const fmtD = d => d < 1000 ? Math.round(d) + " m" : (d / 1852).toFixed(2) + " nm
 /* ---------------- manovra ---------------- */
 let M = null, s = 0, dur = 0, playing = false, fol = true, lay = null;
 const VID = { on: false };
+let zAdatt = true, camMuovo = false;
+const CAM = { z: null, c: null, s: null };
 if (cfg.repPred == null || !(cfg.repPred >= 0)) cfg.repPred = 3;
 if (cfg.repVec == null || !(cfg.repVec >= 0)) cfg.repVec = 2;
 if (!cfg.refMax) cfg.refMax = 500;
@@ -405,6 +408,7 @@ async function apri(file){
     M = prepara(await r.json());
   } catch(e){ $("title").textContent = "Manovra non disponibile"; return; }
   history.replaceState(null, "", "#" + encodeURIComponent(file));
+  zAdatt = true; CAM.z = CAM.c = CAM.s = null;
   resetG(); updateDist.r = {};
   s = 0; dur = M.track[M.track.length - 1].s; target = null; picking = false; playing = false; loadFeats(); $("play").textContent = "▶";
   $("title").textContent = (M.name || "MMSI " + M.mmsi);
@@ -416,7 +420,7 @@ async function apri(file){
   RIF = M.rif || PUNTO1; $("kP").textContent = (M.porto || "CIV") === "CIV" && M.posto !== "SPM" ? "IMB." : (M.posto || "R1").slice(0, 5);
   metShow();
   $("tA").textContent = hhmm(M.t0); $("tB").textContent = hhmm(M.t1);
-  map.setView([M.track[0].lat, M.track[0].lon], 17, { animate: false });      // vicino alla nave: scala da 100 m
+  camMuovo = true; map.setView([M.track[0].lat, M.track[0].lon], 17, { animate: false }); camMuovo = false;      // vicino alla nave: scala da 100 m
   setTimeout(() => { map.invalidateSize(); grDraw(); draw(true); }, 60);
 }
 /* ---------------- Monitora nave: stessa vista, in diretta ----------------
@@ -684,8 +688,12 @@ function draw(force){
   $("tNow").innerHTML = hhmmss(M.t0 + s * 1000) + ` · ${Math.floor(s / 60)}′${String(Math.floor(s % 60)).padStart(2, "0")}″` +
     (p.eta > 15 ? ` <span style="color:#ffb74d;font-size:12px">· ultimo dato ${Math.round(p.eta)} s fa</span>` : "") +
     (p.gap > 20 ? ` <span style="color:#ffb74d;font-size:12px">· dati AIS ogni ${p.gap < 90 ? Math.round(p.gap) + " s" : Math.round(p.gap / 60) + " min"}</span>` : "");
-  if (fol && !force) map.panTo([p.lat, p.lon], { animate: false });
-  if (fol && force) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15.5), { animate: false });
+  // SEGUI: la carta segue la nave; lo zoom si adatta da solo (stretto in manovra, largo in velocità) finché non lo cambi tu
+  if (fol && !VID.on){
+    if (zAdatt){ const ds = CAM.s == null || Math.abs(s - CAM.s) > 60 ? null : Math.abs(s - CAM.s); if (ds == null) CAM.z = CAM.c = null; camAdatt(ds || 0, CAM); CAM.s = s; }
+    else if (force) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15.5), { animate: false });
+    else map.panTo([p.lat, p.lon], { animate: false });
+  }
   grCursor();
 }
 
@@ -798,7 +806,7 @@ function updateDist(p){
   const tq = targetLL();
   if (tq) dot("tgt", tq, { radius: 5, color: "#fff", weight: 1.5, fillColor: "#ff1744", fillOpacity: 1 });
   // la ricerca del riferimento più vicino è il calcolo più pesante: durante il play si rifà ogni 120 ms
-  const adesso = performance.now(), ricalcola = (VID.on ? (VID.k = (VID.k || 0) + 1) % 2 === 1 : !playing) || adesso - (updateDist.t || 0) > 120;
+  const adesso = performance.now(), ricalcola = !!VID.on || !playing || adesso - (updateDist.t || 0) > 120;
   if (ricalcola) updateDist.t = adesso;
   updateDist.r = updateDist.r || {}; updateDist.list = [];
   for (const k of ORD){
@@ -1034,6 +1042,7 @@ function fitTxt(c, t, maxW){ if (c.measureText(t).width <= maxW) return t; while
 function vidMappa(c, x0, y0, w, h){
   const mr = $("map").getBoundingClientRect(), k = w / mr.width;
   c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip();
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
   c.fillStyle = "#aad3df"; c.fillRect(x0, y0, w, h);
   const R = r => [x0 + (r.left - mr.left) * k, y0 + (r.top - mr.top) * k, r.width * k, r.height * k];
   const tp = map.getPane("tilePane"), f = getComputedStyle(tp).filter;
@@ -1120,19 +1129,24 @@ function vidFrame(){
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 function vidRec(t, fine){ $("rec").classList.add("show"); $("rec").classList.toggle("fine", !!fine); $("recT").textContent = t; $("recX").textContent = fine ? "Salva video" : "Ferma"; }
 // zoom che si adatta: più largo quando la nave va veloce, stretto quando è lenta o vicina alla banchina; centro un po' avanti sulla rotta
-function vidCamera(dtRep){
+function camAdatt(dtRep, st){
   const p = ownP || at(M.track, s), mr = $("map").getBoundingClientRect(), half = Math.min(mr.width, mr.height) / 2;
+  if (!half) return;
   const v = (p.sog || 0) / KN;
   let R = Math.max(M.d.loa * 1.6, 180, v * 150 + M.d.loa * 0.8);
   if (cfg.repPts && sel.size) R = Math.max(R, Math.min(cfg.refMax, 300) + M.d.loa * 0.6);    // le distanze devono restare nell'inquadratura
   R = Math.min(R, 3500);
   const zt = Math.log2(156543.03 * Math.cos(p.lat * D2R) * half / R);
-  const az = VID.zz == null ? 1 : 1 - Math.exp(-dtRep / 40), ac = VID.cc == null ? 1 : 1 - Math.exp(-dtRep / 6);
-  VID.zz = VID.zz == null ? zt : VID.zz + (zt - VID.zz) * az;
+  const az = st.z == null ? 1 : 1 - Math.exp(-dtRep / 40), ac = st.c == null ? 1 : 1 - Math.exp(-dtRep / 6);
+  st.z = st.z == null ? zt : st.z + (zt - st.z) * az;
   const av = v > 0.4 && p.cog != null ? Math.min(R * 0.3, v * 50) : 0;
   const c = offset(p.lat, p.lon, av * Math.sin((p.cog || 0) * D2R), av * Math.cos((p.cog || 0) * D2R));
-  VID.cc = VID.cc == null ? c : [VID.cc[0] + (c[0] - VID.cc[0]) * ac, VID.cc[1] + (c[1] - VID.cc[1]) * ac];
-  map.setView(VID.cc, Math.max(12.5, Math.min(18.5, VID.zz)), { animate: false });
+  st.c = st.c == null ? c : [st.c[0] + (c[0] - st.c[0]) * ac, st.c[1] + (c[1] - st.c[1]) * ac];
+  camMuovo = true;
+  try { map.setView(st.c, Math.max(12.5, Math.min(18.5, st.z)), { animate: false }); } finally { camMuovo = false; }
+}
+function vidCamera(dtRep){
+  camAdatt(dtRep, VID.cam);
   const r = map._renderer; if (r && r._redraw){ r._redrawBounds = null; r._redraw(); }     // sagome ridisegnate subito, allineate alla carta
 }
 function setSat(on){ if (!!cfg.sat === !!on) return; cfg.sat = !!on; map.removeLayer(on ? osm : sat); (on ? sat : osm).addTo(map); sea.bringToFront(); look(); }
@@ -1151,8 +1165,8 @@ async function vidStart(){
   cfg.refMode = "all"; cfg.refMax = 200; cfg.repPred = VOPT.pred; cfg.repVec = VOPT.vec;
   cfg.repPts = VOPT.pts.length > 0; applyPts(); sel.clear(); VOPT.pts.forEach(k => sel.add(k)); target = null; picking = false; ptStyle(); updateDist.r = {};
   document.body.classList.add("vmode"); await pausa(100);
-  map.invalidateSize({ animate: false }); map.options.zoomSnap = 0; fol = false;
-  playing = false; $("play").textContent = "▶"; s = 0; VID.zz = VID.cc = null;
+  map.invalidateSize({ animate: false }); fol = false;
+  playing = false; $("play").textContent = "▶"; s = 0; VID.cam = { z: null, c: null };
   draw(); vidCamera(0); draw(); vidCamera(0);
   await tessere(2500);                                                        // tessere della carta
   if (VID.annulla) return;
@@ -1170,7 +1184,7 @@ async function vidStart(){
   if (vidVeloce()){ try { await vidVeloceRun(); } catch(e){ console.error(e); if (!VID.annulla){ vidFine(); hint("Video non riuscito: " + (e.message || e)); setTimeout(() => hint(""), 5000); } } return; }
   const st = cv.captureStream(30);
   let rec;
-  try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 2e6 }); }
+  try { rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 4e6 }); }
   catch(e){ try { rec = new MediaRecorder(st); } catch(e2){ vidFine(); hint("Video non disponibile su questo browser"); setTimeout(() => hint(""), 3000); return; } }
   VID.rec = rec; VID.mime = rec.mimeType || mime;
   rec.ondataavailable = e => { if (e.data && e.data.size) VID.chunks.push(e.data); };
@@ -1186,7 +1200,7 @@ function vidTessere(){
   const strati = [[cfg.sat ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" : "https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19],
                   ["https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", 18]];
   for (const [tpl, maxZ] of strati){
-    const z = Math.max(0, Math.min(maxZ, Math.round(zm))), f = Math.pow(2, zm - z), tl = map.project(nw, z), n = Math.pow(2, z);
+    const z = Math.max(0, Math.min(maxZ, Math.ceil(zm - 0.05))), f = Math.pow(2, zm - z), tl = map.project(nw, z), n = Math.pow(2, z);
     for (let x = Math.floor(tl.x / 256); x * 256 < tl.x + sz.x / f; x++)
       for (let y = Math.floor(tl.y / 256); y * 256 < tl.y + sz.y / f; y++){
         if (y < 0 || y >= n) continue;
@@ -1214,16 +1228,16 @@ function caricaScript(src){ return new Promise((ok, ko) => { const e = document.
 // percorso veloce (PC e Pilot Nav): fotogrammi codificati in H.264 uno dopo l'altro, senza aspettare il tempo reale
 async function vidVeloceRun(){
   if (!window.Mp4Muxer) await caricaScript("https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js");
-  const W = VID.W, H = VID.H, FPS = 20;                                     // 20 fotogrammi al secondo: fluido e il doppio più veloce da creare
+  const W = VID.W, H = VID.H, FPS = 30;                                     // 20 fotogrammi al secondo: fluido e il doppio più veloce da creare
   let codec = null;
   for (const c of ["avc1.640028", "avc1.4D0028", "avc1.42E028", "avc1.42001f"]){
-    try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 2e6, framerate: FPS }); if (r.supported){ codec = c; break; } } catch(e){}
+    try { const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 4e6, framerate: FPS }); if (r.supported){ codec = c; break; } } catch(e){}
   }
   if (!codec) throw new Error("H.264 non disponibile");
   const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: W, height: H }, fastStart: "in-memory" });
   let errore = null;
   const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { errore = e; } });
-  enc.configure({ codec, width: W, height: H, bitrate: 2e6, framerate: FPS, avc: { format: "avc" } });
+  enc.configure({ codec, width: W, height: H, bitrate: 4e6, framerate: FPS, avc: { format: "avc" } });
   const passo = VID.spd / FPS, n = Math.ceil(dur / passo) + FPS;           // + 1 s fermo sull'ultimo fotogramma
   for (let k = 0; k < n; k++){
     if (VID.annulla) { try { enc.close(); } catch(e){} return; }
@@ -1257,7 +1271,6 @@ function vidFine(){
   document.body.classList.remove("vmode"); $("vov").classList.remove("show");
   if (o){ cfg.refMode = o.refMode; cfg.refMax = o.refMax; cfg.repPred = o.repPred; cfg.repVec = o.repVec; setSat(o.sat); fol = o.fol;
     cfg.repPts = o.repPts; applyPts(); sel.clear(); o.sel.forEach(k => sel.add(k)); ptStyle(); VID.salvo = null; }
-  map.options.zoomSnap = 0.5;
   $("bRel").onclick();                       // si torna all'elenco: il video si crea senza aprire il replay
 }
 function vidStop(annulla){
@@ -1300,7 +1313,7 @@ spdUi();
 $("play").onclick = () => { if (!M) return; if (LIVE){ esciDiretta(); if (s >= dur - 0.5) s = Math.max(0, dur - 120); } if (s >= dur) s = 0; playing = !playing; $("play").textContent = playing ? "❚❚" : "▶"; lastT = 0; };
 $("bBk").onclick = () => { esciDiretta(); s = Math.max(0, s - 30); draw(); };
 $("bFw").onclick = () => { s = Math.min(dur, s + 30); if (LIVE && s >= dur - 0.5){ liveSegui = true; liveHdgF = null; liveBtn(); } draw(); };
-$("bFol").onclick = () => { fol = !fol; $("bFol").classList.toggle("on", fol); draw(); };
+$("bFol").onclick = () => { fol = !fol; if (fol){ zAdatt = true; CAM.z = CAM.c = CAM.s = null; } $("bFol").classList.toggle("on", fol); draw(); };
 function hint(t){ $("hint").textContent = t; $("hint").style.display = t ? "" : "none"; }
 let lastT = 0;
 function loop(t){
